@@ -142,16 +142,16 @@ const batteryCellAlarms = {}; // Celdas en alarma por batería
 function alarmHtml(v) {
     if (v === undefined || v === null) return '-';
     return v === 'OK'
-        ? '<span style="color: #2e7d32;">✔ OK</span>'
-        : '<span style="color: #c62828; font-weight: bold;">⚠ ' + v + '</span>';
+        ? '<span style="color: #2e7d32;">OK</span>'
+        : '<span style="color: #c62828; font-weight: bold;">' + v + '</span>';
 }
 
 function alarmSocHtml(bat) {
     if (bat.alarma_soc === undefined || bat.alarma_soc === null) return '-';
     const dev = (bat.desviacion_soc === undefined) ? '' : ` (${bat.desviacion_soc > 0 ? '+' : ''}${bat.desviacion_soc})`;
     return bat.alarma_soc === 'OK'
-        ? `<span style="color: #2e7d32;">✔ OK${dev}</span>`
-        : `<span style="color: #c62828; font-weight: bold;">⚠ ${bat.alarma_soc}${dev}</span>`;
+        ? `<span style="color: #2e7d32;">OK${dev}</span>`
+        : `<span style="color: #c62828; font-weight: bold;">${bat.alarma_soc}${dev}</span>`;
 }
 
 function formatDuration(seconds) {
@@ -184,6 +184,12 @@ function setAlarmCell(id, v) {
 
 function val(v) { return (v === undefined || v === null) ? '-' : v; }
 
+// Estado abreviado para las tablas (en MQTT sigue siendo Cargando/Descargando)
+function estadoCorto(e) {
+    if (!e) return '-';
+    return ({ 'Cargando': 'Carga', 'Descargando': 'Descarga' })[e] || e;
+}
+
 function esc(t) {
     return String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
@@ -195,7 +201,7 @@ function updateSystemTable(data) {
     document.getElementById('sys_soc').textContent = data.soc || '-';
     document.getElementById('sys_power').textContent = (data.potencia === undefined || data.potencia === null) ? '-' : data.potencia;
     document.getElementById('sys_energy').textContent = (data.energia === undefined || data.energia === null) ? '-' : data.energia;
-    document.getElementById('sys_status').textContent = data.estado || '-';
+    document.getElementById('sys_status').textContent = estadoCorto(data.estado);
     document.getElementById('sys_coulomb').textContent = val(data.capacidad_ah);
     document.getElementById('sys_soh').textContent = val(data.soh_min);
     document.getElementById('sys_deseq').textContent = val(data.desequilibrio_max_mv);
@@ -237,15 +243,15 @@ function updateBatteryTable(data) {
             <td>${bat.soc || '-'}</td>
             <td>${(bat.potencia === undefined || bat.potencia === null) ? '-' : bat.potencia}</td>
             <td>${(bat.energia === undefined || bat.energia === null) ? '-' : bat.energia}</td>
-            <td>${bat.estado || '-'}</td>
+            <td>${estadoCorto(bat.estado)}</td>
             <td>${val(bat.capacidad_ah)}</td>
             <td>${(bat.cycle === undefined || bat.cycle === null) ? '-' : bat.cycle}</td>
             <td>${val(bat.soh)}</td>
-            <td>${(bat.desequilibrio_mv === undefined || bat.desequilibrio_mv === null) ? '-' : bat.desequilibrio_mv + ' (c' + bat.celda_min + '↓ c' + bat.celda_max + '↑)'}</td>
+            <td class="nowrap">${(bat.desequilibrio_mv === undefined || bat.desequilibrio_mv === null) ? '-' : bat.desequilibrio_mv + ' (c' + bat.celda_min + '↓ c' + bat.celda_max + '↑)'}</td>
             <td>${alarmHtml(bat.alarma_voltage)}</td>
             <td>${alarmHtml(bat.alarma_corriente)}</td>
             <td>${alarmHtml(bat.alarma_temperatura)}</td>
-            <td>${alarmSocHtml(bat)}</td>
+            <td class="nowrap">${alarmSocHtml(bat)}</td>
             <td>${alarmHtml(bat.alarma_desequilibrio)}</td>
             <td title="${esc(bat.detalle_bms || '')}">${alarmHtml(bat.alarma_bms)}</td>
             <td>${alarmHtml(bat.alarma_comunicacion)}</td>

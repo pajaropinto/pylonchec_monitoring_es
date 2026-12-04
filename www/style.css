@@ -226,3 +226,8 @@ h2 {
 button {
     font-size: 15px;
 }
+
+/* Celdas que no deben partirse en dos líneas (Δ celdas) */
+.data-table .nowrap {
+    white-space: nowrap;
+}
