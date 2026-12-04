@@ -64,6 +64,12 @@ Cuando un dato técnico (límites, tensiones, comandos, compatibilidades, firmwa
 - **Construir, probar y subir**: `sh docker/build_and_push.sh` (versión leída de `src/version.hpp`; etiquetas `pajaropinto/pylontech_monitor_es:<versión>` y `:latest`). `--no-push` solo construye y prueba. La subida usa QEMU (`tonistiigi/binfmt`, queda registrado hasta reiniciar) y buildx `pylontech-multiarch`. Docker ya tiene sesión de Docker Hub de `pajaropinto` en este equipo.
 - **Publicada el 2026-12-04: 3.1 y latest** (digest `sha256:ad40dae9…`, plataformas linux/amd64 y linux/arm64). Probada: contenedor healthy, herramientas, config/usuarios creados en el volumen, acceso admin/admin; la ARM64 arranca bajo emulación.
 
+## Despliegue en server01
+
+- Stack `pylontech-monitor` en Dockhand (`https://dockhand.fernanortega.com`, también `http://10.0.0.250:3685` es el panel Dashma de enlaces; la sesión la inicia Fernan en Chrome), compose en `/main/storage/docker/dockhand/data/stacks/Ho_oponopono/pylontech-monitor/compose.yaml` (copia en `dockercompose/docker-compose.yml`). Editar el YAML en Dockhand: es CodeMirror 6; se puede reemplazar el texto pegándolo con un evento `paste` desde JavaScript.
+- Config y usuarios en `/main/storage/docker/pylontech_monitor/config/` (la carpeta es de root: Claude no puede escribir por SSH; se configura desde la web). Por SSH como `claude` no hay acceso al socket de Docker.
+- **2026-12-04: desplegada la 3.1** (imagen `pajaropinto/pylontech_monitor_es:latest`, IP 172.100.0.85, puerto 61616). Arrancó con configuración por defecto (sin usuario/contraseña MQTT); el broker (10.0.0.250:1883) no admite conexiones anónimas.
+
 ## Usuarios y acceso (desde 2026-12-04)
 
 - Usuarios en `config/users.json` (contraseñas con PBKDF2-SHA256 y sal; permisos 600). Primer arranque o fichero ausente: se crea `admin`/`admin`, que se puede eliminar siempre que quede otro administrador.
@@ -95,7 +101,7 @@ Para que el trabajo continúe entre sesiones:
 
 ## Pendientes
 
-- Desplegar la 3.1 en server01 (Fernan lo hará cuando decida; antes ver el aviso de HA sobre `alarma_*`).
+- Tras el despliegue de la 3.1 (2026-12-04): Fernan debe poner en la web (Configuración) el usuario y la contraseña MQTT (el broker rechaza conexiones anónimas) y cambiar la contraseña de `admin`; después revisar en Home Assistant los sensores YAML antiguos (`alarma_*` ahora es OK/ALARMA) y las entidades nuevas del autodescubrimiento.
 - Reconstruir la imagen y desplegar en server01 (los cambios del 2026-12-04 están solo en el código; copia previa en `../pylontech_v2.2_es_backup_20261204_antes-puntos-debiles/`). Antes: confirmar que en `/main/storage/docker/pylontech_monitor/config/app_config.json` están el usuario y la contraseña MQTT reales (el código ya no los trae por defecto) y que el compose de server01 monta `/app/config` y `/app/logs`.
 - Guardar en `notas/consola/` ejemplos reales de las respuestas de `stat N` y `bat N`.
 
@@ -110,3 +116,4 @@ Para que el trabajo continúe entre sesiones:
 - 2026-12-04: reescritos `README.md`, `titulo.txt`, `INSTRUCIONES.txt` y `extructura.txt` con los datos de este proyecto (imagen `pajaropinto/pylontech_monitor_es`, etiqueta de versión 2.2 provisional); servicio del compose renombrado a `pylontech-monitor`; `config/app_config.json` con los parámetros nuevos.
 - 2026-12-04: fijada la versión de partida **3.1** (`src/version.hpp`).
 - 2026-12-04: imagen Docker autosuficiente (librerías incluidas), con sudo/nano/apt, multi-arquitectura; publicada 3.1 y latest en Docker Hub. Script `docker/build_and_push.sh`.
+- 2026-12-04: stack `pylontech-monitor` de Dockhand actualizado y redesplegado con la imagen 3.1 (compose nuevo, volumen `/app/config`).
