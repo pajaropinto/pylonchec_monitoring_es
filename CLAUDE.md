@@ -135,7 +135,7 @@ Para que el trabajo continúe entre sesiones:
 
 - Tras el despliegue de la 3.1 (2026-12-04): Fernan debe poner en la web (Configuración) el usuario y la contraseña MQTT (el broker rechaza conexiones anónimas) y cambiar la contraseña de `admin`; después revisar en Home Assistant los sensores YAML antiguos (`alarma_*` ahora es OK/ALARMA) y las entidades nuevas del autodescubrimiento.
 - Reconstruir la imagen y desplegar en server01 (los cambios del 2026-12-04 están solo en el código; copia previa en `../pylontech_v2.2_es_backup_20261204_antes-puntos-debiles/`). Antes: confirmar que en `/main/storage/docker/pylontech_monitor/config/app_config.json` están el usuario y la contraseña MQTT reales (el código ya no los trae por defecto) y que el compose de server01 monta `/app/config` y `/app/logs`.
-- Guardar en `notas/consola/` ejemplos reales de las respuestas de `stat N` y `bat N`.
+- Revisión del 2026-12-04 (`notas/2026-12-04_revision_programa.md`): pendiente de que Fernan elija qué mejoras aplicar.
 
 ## Registro de cambios
 
@@ -158,3 +158,4 @@ Para que el trabajo continúe entre sesiones:
 - 2026-12-04: **versión 3.6**: sensor "Celdas" por batería (`sensor.pylontech_bateria_NN_celdas`) con los datos completos de las 15 celdas en sus atributos (para las tablas de celdas de HA). **Excluir del recorder** `sensor.pylontech_bateria_*_celdas`.
 - 2026-12-04: **versión 3.7**: el descubrimiento de Home Assistant y `BASE/ciclos` se publican con **QoS 1** (esperan el PUBACK) y hasta 3 reintentos; con QoS 0 se perdían 1-2 de los ~700 mensajes de descubrimiento en cada arranque (faltaban sensores "Celdas").
 - 2026-12-04: migración de Home Assistant terminada (ver sección "Integración con Home Assistant"); apps 3.5, 3.6 y 3.7 subidas y desplegadas.
+- 2026-12-04: revisión completa del programa (`notas/2026-12-04_revision_programa.md`) y captura real de consola `bat`/`stat`/`pwr` en `notas/consola/`. Confirmados: respuestas de otra batería aceptadas (el conversor reenvía toda la salida a todos los clientes), BAL siempre "N" (Coulomb ocupa dos campos), bloqueo de ~3 h si el broker no responde durante el descubrimiento.

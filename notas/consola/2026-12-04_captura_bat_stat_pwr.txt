@@ -1,0 +1,183 @@
+######## bat 1
+bat 1
+@
+Battery  Volt     Curr     Tempr    Base State   Volt. State  Curr. State  Temp. State  SOC          Coulomb      BAL         
+0        3305     -5815    20700    Dischg       Normal       Normal       Normal       66%         65512 mAH      N
+1        3305     -5815    20700    Dischg       Normal       Normal       Normal       66%         65512 mAH      N
+2        3305     -5815    20700    Dischg       Normal       Normal       Normal       66%         65512 mAH      N
+3        3305     -5815    20700    Dischg       Normal       Normal       Normal       66%         65512 mAH      N
+4        3305     -5815    20300    Dischg       Normal       Normal       Normal       65%         64809 mAH      N
+5        3305     -5815    20300    Dischg       Normal       Normal       Normal       66%         65512 mAH      N
+6        3305     -5815    20300    Dischg       Normal       Normal       Normal       66%         65512 mAH      N
+7        3305     -5815    20300    Dischg       Normal       Normal       Normal       66%         65512 mAH      N
+8        3305     -5815    19900    Dischg       Normal       Normal       Normal       66%         65512 mAH      N
+9        3305     -5815    19900    Dischg       Normal       Normal       Normal       66%         65512 mAH      N
+10       3305     -5815    19900    Dischg       Normal       Normal       Normal       66%         65512 mAH      N
+11       3305     -5815    19900    Dischg       Normal       Normal       Normal       66%         65512 mAH      N
+12       3305     -5815    20000    Dischg       Normal       Normal       Normal       66%         65512 mAH      N
+13       3305     -5815    20000    Dischg       Normal       Normal       Normal       66%         65512 mAH      N
+14       3305     -5815    20000    Dischg       Normal       Normal       Normal       66%         65512 mAH      N
+Command completed successfully
+$$
+pylon>bat 13
+@
+Battery  Volt     Curr     Tempr    Base State   Volt. State  Curr. State  Temp. State  SOC          Coulomb      BAL         
+0        3291     -4200    20700    Dischg       Normal       Normal       Normal       79%         55771 mAH      N
+1        3309     -4200    20700    Dischg       Normal       Normal       Normal       73%         51262 mAH      N
+2        3309     -4200    20700    Dischg       Normal       Normal       Normal       73%         51262 mAH      N
+3        3309     -4200    20700    Dischg       Normal       Normal       Normal       73%         51262 mAH      N
+4        3298     -4200    20700    Dischg       Normal       Normal       Normal       77%         54021 mAH      N
+5        3309     -4200    20700    Dischg       Normal       Normal       Normal       73%         51262 mAH      N
+6        3308     -4200    20700    Dischg       Normal       Normal       Normal       73%         51262 mAH      N
+7        3308     -4200    20700    Dischg       Normal       Normal       Normal       73%         51262 mAH      N
+8        3307     -4200    20700    Dischg       Normal       Normal       Normal       73%         51262 mAH      N
+9        3309     -4200    20700    Dischg       Normal       Normal       Normal       73%         51262 mAH      N
+10       3308     -4200    20300    Dischg       Normal       Normal       Normal       73%         51262 mAH      N
+11       3308     -4200    20300    Dischg       Normal       Normal       Normal       73%         51262 mAH      N
+12       3309     -4200    20300    Dischg       Normal       Normal       Normal       73%         51262 mAH      N
+13       3308     -4200    20300    Dischg       Normal       Normal       Normal       73%         51262 mAH      N
+14       3308     -4200    20300    Dischg       Normal       Normal       Normal       73%         51262 mAH      N
+Command completed successfully
+$$
+pylon>bat 14
+@
+Battery  Volt     Curr     Tempr    Base State   Volt. State  Curr. State  Temp. State  SOC          Coulomb      BAL         
+0        3311     -3940    20400    Dischg       Normal       Normal       Normal       77%         54034 mAH      N
+1        3310     -3940    20400    Dischg       Normal       Normal       Normal       77%         54034 mAH      N
+2        3310     -3940    20400    Dischg       Normal       Normal       Normal       77%         54034 mAH      N
+3        3310     -3940    20400    Dischg       Normal       Normal       Normal       77%         54034 mAH      N
+4        3310     -3940    20400    Dischg       Normal       Normal       Normal       77%         54034 mAH      N
+5        3310     -3940    20700    Dischg       Normal       Normal       Normal       77%         54034 mAH      N
+6        3307     -3940    20700    Dischg       Normal       Normal       Normal       80%         56158 mAH      N
+7        3311     -3940    20700    Dischg       Normal       Normal       Normal       77%         54034 mAH      N
+8        3164     -3940    20700    Dischg       Normal       Normal       Normal       94%         66301 mAH      N
+9        3310     -3940    20700    Dischg       Normal       Normal       Normal       77%         54034 mAH      N
+10       3310     -3940    20200    Dischg       Normal       Normal       Normal       77%         54034 mAH      N
+11       3311     -3940    20200    Dischg       Normal       Normal       Normal       77%         54034 mAH      N
+12       3310     -3940    20200    Dischg       Normal       Normal       Normal       77%         54034 mAH      N
+13       3310     -3940    20200    Dischg       Normal       Normal       Normal       77%         54034 mAH      N
+14       3309     -3940    20200    Dischg       Normal       Normal       Normal       78%         55131 mAH      N
+Command completed successfully
+$$
+######## stat 1
+rmal       Normal       79%         55360 mAH      N
+6        3303     -6512    20200    Dischg       Normal       Normal       Normal       76%         53119 mAH      N
+7        3247     -6512    20200    Dischg       Normal       Normal       Normal       85%         59433 mAH      N
+8        3304     -6512    20200    Dischg       Normal       Normal       Normal       76%         53119 mAH      N
+9        3298     -6512    20200    Dischg       Normal       Normal       Normal       82%         57472 mAH      N
+10       3300     -6512    20000    Dischg       Normal       Normal       Normal       81%         56847 mAH      N
+11       3303     -6512    20000    Dischg       Normal       Normal       Normal       76%         53119 mAH      N
+12       3304     -6512    20000    Dischg       Normal       Normal       Normal       76%         53119 mAH      N
+13       3304     -6512    20000    Dischg       Normal       Normal       Normal       76%         53119 mAH      N
+14       3304     -6512    20000    Dischg       Normal       Normal       Normal       76%         53119 mAH      N
+Command completed successfully
+$$
+pylon>stat 1
+@
+Device address           1
+Data Items      :     1692
+HisData Items   :     1797
+Charge Cnt.     :        0
+Discharge Cnt.  :     7358
+Charge Times    :    54480
+Status Cnt.     :     7357
+Idle Times      :    63968
+COC Times       :        0
+COC2 Times      :        0
+DOC Times       :        0
+DOC2 Times      :        0
+COCA Times      :        0
+DOCA Times      :        0
+SC Times        :        8
+Bat OV Times    :        0
+Bat HV Times    :        9
+Bat LV Times    :        0
+Bat UV Times    :        0
+Bat SLP Times   :        0
+Pwr OV Times    :        9
+Pwr HV Times    :        9
+Pwr LV Times    :        0
+Pwr UV Times    :        0
+Pwr SLP Times   :        0
+COT Times       :        0
+CUT Times       :        0
+DOT Times       :        0
+DUT Times       :        0
+CHT Times       :        0
+CLT Times       :        0
+DHT Times       :        0
+DLT Times       :        0
+Shut Times      :       10
+Reset Times     :       31
+RV Times        :        0
+Input OV Times  :        0
+SOH Times       :        0
+BMICERR Times   :        0
+CYCLE Times     :       92
+SOH             :      100
+Pwr Percent     :       65
+Pwr Coulomb     : 233267560
+Dsg Cap         :  9252836
+HT@0.5C Cnt     :        0
+LT@0.5C Cnt     :        0
+######## pwr
+H      N
+9        3303     -5686    19900    Dischg       Normal       Normal       Normal       66%         65492 mAH      N
+10       3303     -5686    19900    Dischg       Normal       Normal       Normal       66%         65492 mAH      N
+11       3303     -5686    19900    Dischg       Normal       Normal       Normal       66%         65492 mAH      N
+12       3304     -5686    20000    Dischg       Normal       Normal       Normal       66%         65492 mAH      N
+13       3303     -5686    20000    Dischg       Normal       Normal       Normal       66%         65492 mAH      N
+14       3304     -5686    20000    Dischg       Normal       Normal       Normal       66%         65492 mAH      N
+Command completed successfully
+$$
+pylon>pwr
+@
+Power Volt   Curr   Tempr  Tlow   Tlow.Id  Thigh  Thigh.Id Vlow   Vlow.Id  Vhigh  Vhigh.Id Base.St  Volt.St  Curr.St  Temp.St  Coulomb  Time                 B.V.St   B.T.St  MosTempr M.T.St   SysAlarm.St
+1     49552  -5686  22300  19900  8        20700  0        3303   1        3304   0        Dischg   Normal   Normal   Normal   65%      2026-12-05 03:55:05  Normal   Normal  21500    Normal   Normal  
+2     49571  -4825  21800  19800  12       20400  0        3304   7        3305   0        Dischg   Normal   Normal   Normal   64%      2026-12-05 03:55:04  Normal   Normal  21000    Normal   Normal  
+3     49591  -3825  21800  19700  8        20400  0        3306   0        3307   5        Dischg   Normal   Normal   Normal   60%      2026-12-05 03:55:04  Normal   Normal  21100    Normal   Normal  
+4     49603  -4246  21600  19500  4        20100  0        3306   9        3307   0        Dischg   Normal   Normal   Normal   63%      2026-12-05 03:55:04  Normal   Normal  21100    Normal   Normal  
+5     49607  -3436  21500  19600  12       20500  0        3307   0        3308   11       Dischg   Normal   Normal   Normal   58%      2026-12-05 03:55:04  Normal   Normal  20800    Normal   Normal  
+6     49621  -4520  21400  19500  12       20200  0        3307   8        3309   4        Dischg   Normal   Normal   Normal   56%      2026-12-05 03:55:04  Normal   Normal  21000    Normal   Normal  
+7     49627  -3514  21800  19800  8        20600  0        3308   0        3309   1        Dischg   Normal   Normal   Normal   60%      2026-12-05 03:55:04  Normal   Normal  21000    Normal   Normal  
+8     49621  -3989  21300  19400  8        19800  0        3307   7        3309   1        Dischg   Normal   Normal   Normal   56%      2026-12-05 03:55:04  Normal   Normal  20700    Normal   Normal  
+9     49618  -3293  22300  19900  12       21000  0        3307   12       3308   0        Dischg   Normal   Normal   Normal   67%      2026-12-05 03:55:04  Normal   Normal  21400    Normal   Normal  
+10    49615  -3590  21800  20000  8        20600  0        3307   1        3308   0        Dischg   Normal   Normal   Normal   66%      2026-12-05 03:55:04  Normal   Normal  21300    Normal   Normal  
+11    49609  -3196  23200  20500  0        20600  10       3306   3        3308   0        Dischg   Normal   Normal   Normal   56%      2026-12-05 03:55:03  Normal   Normal  21800    Normal   Normal  
+12    49594  -3654  23200  20300  10       20600  0        3303   13       3307   0        Dischg   Normal   Normal   Normal   60%      2026-12-05 03:55:03  Normal   Normal  21800    Normal   Normal  
+13    49580  -4153  23200  20300  10       20700  0        3289   0        3308   1        Dischg   Normal   Normal   Normal   73%      2026-12-05 03:55:03  Normal   Normal  21800    Normal   Normal  
+14    49508  -3832  23100  20200  10       20700  5        3171   8        3311   0        Dischg   Normal   Normal   Normal   77%      2026-12-05 03:55:03  Normal   Normal  21900    Normal   Normal  
+15    49486  -6335  23200  20000  0        20200  5        3247   7        3304   0        Dischg   Normal   Normal   Normal   76%      2026-12-05 03:55:03  Normal   Normal  21400    Normal   Normal  
+16    -      -      -      -      -      -      -      Absent   -        -        -        -        -                    -        -       
+Command completed successfully
+$$
+pylon>bat 2
+@
+Battery  Volt     Curr     Tempr    Base State   Volt. State  Curr. State  Temp. State  SOC          Coulomb      BAL         
+0        3304     -4864    20400    Dischg       Normal       Normal       Normal       64%         63265 mAH      N
+1        3305     -4864    20400    Dischg       Normal       Normal       Normal       64%         63265 mAH      N
+2        3305     -4864    20400    Dischg       Normal       Normal       Normal       64%         63265 mAH      N
+3        3305     -4864    20400    Dischg       Normal       Normal       Normal       64%         63265 mAH      N
+4        3305     -4864    20200    Dischg       Normal       Normal       Normal       64%         63265 mAH      N
+5        3304     -4820    20200    Dischg       Normal       Normal       Normal       64%         63263 mAH      N
+6        3304     -4820    20200    Dischg       Normal       Normal       Normal       64%         63263 mAH      N
+7        3304     -4820    20200    Dischg       Normal       Normal       Normal       64%         63263 mAH      N
+8        3304     -4820    19900    Dischg       Normal       Normal       Normal       64%         63263 mAH      N
+9        3304     -4820    19900    Dischg       Normal       Normal       Normal       64%         63263 mAH      N
+10       3304     -4820    19900    Dischg       Normal       Normal       Normal       64%         63263 mAH      N
+11       3304     -4820    19900    Dischg       Normal       Normal       Normal       64%         63263 mAH      N
+12       3304     -4820    19800    Dischg       Normal       Normal       Normal       64%         63263 mAH      N
+13       3304     -4820    19800    Dischg       Normal       Normal       Normal       64%         63263 mAH      N
+14       3304     -4820    19800    Dischg       Normal       Normal       Normal       64%         63263 mAH      N
+Command completed successfully
+$$
+pylon>bat 3
+@
+Battery  Volt     Curr     Tempr    Base State   Volt. State  Curr. State  Temp. State  SOC          Coulomb      BAL         
+0        3307     -3676    20300    Dischg       Normal       Normal       Normal       63%         62194 mAH      N
+1        3306     -3676    20300    Dischg       Normal       Normal       Normal       64%         63054 mAH      N
+2        3307     -3676    20300    Dischg       Normal       Normal       Normal       60%         59848 mAH      N
+3        3306     -3676    20300    Dischg       Normal       Normal       Normal       64%         62872 mAH      N
+4        3306     -3676    20200    Dischg       Normal       Normal       Normal       60%         59802 mAH      N
+5        3307     -3676    20200    Dischg       Normal       Normal       Normal       61%         60555 mAH      N
+6        3306     -3676    20200    Dischg       Normal       Normal       Normal       62%         61349 mAH      N
