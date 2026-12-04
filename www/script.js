@@ -184,6 +184,8 @@ function updateSystemTable(data) {
     document.getElementById('sys_current').textContent = data.corriente || '-';
     document.getElementById('sys_temp').textContent = data.temperatura || '-';
     document.getElementById('sys_soc').textContent = data.soc || '-';
+    document.getElementById('sys_power').textContent = (data.potencia === undefined || data.potencia === null) ? '-' : data.potencia;
+    document.getElementById('sys_energy').textContent = (data.energia === undefined || data.energia === null) ? '-' : data.energia;
     document.getElementById('sys_status').textContent = data.estado || '-';
     document.getElementById('sys_coulomb').textContent = data.coulomb || '-';
     document.getElementById('sys_cycle').textContent = data.cycle || '-';
@@ -220,6 +222,8 @@ function updateBatteryTable(data) {
             <td>${bat.corriente || '-'}</td>
             <td>${bat.temperatura || '-'}</td>
             <td>${bat.soc || '-'}</td>
+            <td>${(bat.potencia === undefined || bat.potencia === null) ? '-' : bat.potencia}</td>
+            <td>${(bat.energia === undefined || bat.energia === null) ? '-' : bat.energia}</td>
             <td>${bat.estado || '-'}</td>
             <td>${bat.coulomb || '-'}</td>
             <td>${(bat.cycle === undefined || bat.cycle === null) ? '-' : bat.cycle}</td>

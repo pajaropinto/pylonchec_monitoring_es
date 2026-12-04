@@ -1002,6 +1002,8 @@ void publish_total_battery() {
                         {"corriente", nullptr},
                         {"temperatura", nullptr},
                         {"soc", nullptr},
+                        {"potencia", nullptr},
+                        {"energia", nullptr},
                         {"estado", "Sin comunicación"},
                         {"alarma_voltage", nullptr},
                         {"alarma_corriente", nullptr},
@@ -1043,12 +1045,20 @@ void publish_total_battery() {
     double soc_avg = round((s_sum / n) * 100) / 100;
     double coulomb_ah = coulomb_mah_total / 1000.0;
     double coulomb_rounded = round(coulomb_ah * 100) / 100;
+    // Potencia (W, + = carga) y energía almacenada (kWh): tensión de la batería
+    // por su corriente / por su capacidad restante. La capacidad restante de
+    // un módulo es el valor "Coulomb" de UNA celda (todas repiten el mismo).
+    double power_w = round(voltage_total * current_avg * 100) / 100;
+    double module_ah = coulomb_ah / n;
+    double energy_kwh = round(voltage_total * module_ah) / 1000.0;
 
     total_msg[key] = {{"no_battery", bat.id},
                       {"voltage", voltage_total},
                       {"corriente", current_avg},
                       {"temperatura", temp_avg},
                       {"soc", soc_avg},
+                      {"potencia", power_w},
+                      {"energia", energy_kwh},
                       {"estado", status},
                       {"alarma_voltage", alarm_text(al.v)},
                       {"alarma_corriente", alarm_text(al.i)},
@@ -1083,6 +1093,7 @@ void publish_total_system() {
   double sys_temp_sum = 0;
   double sys_soc_sum = 0;
   long sys_coulomb_mah_total = 0;
+  double sys_energy_wh = 0;
   BatAlarms sys_al;
   sys_al.s = si.any;
   int sys_cycle_max = -1;
@@ -1109,6 +1120,9 @@ void publish_total_system() {
     }
     BatAlarms al = battery_alarms(bat);
 
+    // Energía almacenada de esta batería (Wh) = tensión x capacidad restante del módulo
+    sys_energy_wh += v_sum * (coulomb_mah / 1000.0 / n);
+
     sys_voltage_sum += v_sum;
     sys_current_sum += i_sum / n;
     sys_temp_sum += t_sum / n;
@@ -1132,6 +1146,8 @@ void publish_total_system() {
                     {"corriente", nullptr},
                     {"temperatura", nullptr},
                     {"soc", nullptr},
+                    {"potencia", nullptr},
+                    {"energia", nullptr},
                     {"estado", "Sin comunicación"},
                     {"alarma_voltage", nullptr},
                     {"alarma_corriente", nullptr},
@@ -1164,6 +1180,8 @@ void publish_total_system() {
                     {"corriente", sys_current_total},
                     {"temperatura", sys_temp_avg},
                     {"soc", sys_soc_avg},
+                    {"potencia", round(sys_voltage_avg * sys_current_total * 100) / 100},
+                    {"energia", round(sys_energy_wh) / 1000.0},
                     {"estado", sys_status},
                     {"alarma_voltage", alarm_text(sys_al.v)},
                     {"alarma_corriente", alarm_text(sys_al.i)},
@@ -1220,6 +1238,8 @@ static const DiscField DISC_FIELDS[] = {
     {"corriente", "Corriente", "A", "current", true},
     {"temperatura", "Temperatura", "°C", "temperature", true},
     {"soc", "SOC", "%", "battery", true},
+    {"potencia", "Potencia", "W", "power", true},
+    {"energia", "Energía almacenada", "kWh", "energy_storage", true},
     {"coulomb", "Capacidad", "Ah", "", true},
     {"cycle", "Ciclos", "", "", true},
     {"estado", "Estado", "", "", false}};

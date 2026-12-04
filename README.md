@@ -1,4 +1,4 @@
-# Monitor Pylontech (ES) — versión 3.4
+# Monitor Pylontech (ES) — versión 3.5
 
 Monitorización de **baterías de litio de baja tensión Pylontech** (US2000/US3000/US5000 y similares) a través de su **puerto de consola**, con publicación en **MQTT**, **autodescubrimiento de Home Assistant** y una **web propia con control de usuarios**. Todo en un único contenedor Docker pequeño (Alpine + C++, ~35 MB), para **x86-64 y ARM64** (Raspberry Pi), sin dependencias externas salvo el broker MQTT y el conversor de las baterías.
 
@@ -82,8 +82,8 @@ Con `BASE` = `mqtt_topic_base`:
 
 | Topic | Contenido |
 |---|---|
-| `BASE/total_system` | Totales: `voltage` (media), `corriente` (suma), `temperatura`, `soc`, `estado`, `coulomb`, `cycle` (máx.) y alarmas |
-| `BASE/total_battery` | Un objeto `battery_N` por batería con los mismos valores y sus alarmas |
+| `BASE/total_system` | Totales: `voltage` (media), `corriente` (suma), `potencia` (W, + = carga), `energia` (kWh almacenados, suma), `temperatura`, `soc`, `estado`, `coulomb`, `cycle` (máx.) y alarmas |
+| `BASE/total_battery` | Un objeto `battery_N` por batería con los mismos valores (incluida `potencia` y `energia`) y sus alarmas |
 | `BASE/batNN` | Las 15 celdas de la batería NN con todos sus valores y estados |
 | `BASE/batNN/alarmas` | Solo existe mientras haya celdas en alarma (ver abajo) |
 | `BASE/ciclos` | Con retención. Se publica tras cada lectura verificada: `baterias` (ciclos de cada una), `maximo` y `verificado` (fecha y hora UTC) |

@@ -54,7 +54,7 @@ Cuando un dato técnico (límites, tensiones, comandos, compatibilidades, firmwa
 
 ## Versión
 
-- **Versión actual: 3.4** (arrancamos en 3.1 el 2026-12-04). **Publicada en Docker Hub (3.4 y latest) y desplegada en server01 el 2026-12-04.** Se define solo en `src/version.hpp` (`APP_VERSION`); se muestra en la web (junto al título), en el log de arranque y en las etiquetas de la imagen (`INSTRUCIONES.txt` la lee de ahí).
+- **Versión actual: 3.5** (arrancamos en 3.1 el 2026-12-04). **Publicada en Docker Hub (3.5 y latest) y desplegada en server01 el 2026-12-04.** Se define solo en `src/version.hpp` (`APP_VERSION`); se muestra en la web (junto al título), en el log de arranque y en las etiquetas de la imagen (`INSTRUCIONES.txt` la lee de ahí).
 - **Regla de trabajo**: al terminar cada conjunto de modificaciones, subir el número (3.1 → 3.2 …) en `src/version.hpp`, anotarlo en el registro de cambios de este fichero y en el título del README. Si el cambio es grande (nueva función importante) subir el primer número; preguntar a Fernan si hay duda.
 
 ## Imagen Docker
@@ -70,6 +70,11 @@ Cuando un dato técnico (límites, tensiones, comandos, compatibilidades, firmwa
 - Config y usuarios en `/main/storage/docker/pylontech_monitor/config/` (la carpeta es de root: Claude no puede escribir por SSH; se configura desde la web). Por SSH como `claude` no hay acceso al socket de Docker.
 - Redeploy: en Dockhand > Stacks > icono Redeploy del stack (con "Pull images", el compose lleva `pull_policy: always`) — se hizo para pasar a la 3.2.
 - **2026-12-04: desplegada la 3.1** (luego la 3.2) (imagen `pajaropinto/pylontech_monitor_es:latest`, IP 172.100.0.85, puerto 61616). Arrancó con configuración por defecto (sin usuario/contraseña MQTT); el broker (10.0.0.250:1883) no admite conexiones anónimas.
+
+## Potencia y energía (3.5)
+
+- `potencia` (W, **+ = carga**, = tensión × corriente; sistema = tensión media × corriente total, igual que la antigua `pylontech_prop_potencia_baterias`) y `energia` (kWh almacenados = tensión × capacidad restante del módulo; sistema = suma). Por batería y en `total_system`; entidades "Potencia" y "Energía almacenada" (`device_class: energy_storage`).
+- **Ojo con `coulomb`/"Capacidad"**: es la suma de las 15 celdas, y cada celda repite la capacidad restante del módulo, así que sale ×15 (p. ej. 969 Ah en un módulo de 100 Ah). Se mantiene así por continuidad con el sistema antiguo de HA; `energia` sí usa el valor correcto (una celda).
 
 ## Comunicación y ciclos no bloqueantes (3.4)
 
@@ -142,3 +147,4 @@ Para que el trabajo continúe entre sesiones:
 - 2026-12-04: 3.3 con SOC por **mediana**, publicada (3.3 y latest) y redesplegada en server01. Comprobado en real: MQTT publica sin errores (Fernan ya había puesto las credenciales), ciclos verificados en ~3 min (máximo 500), 15 baterías leídas. Con umbral 5 la alarma de SOC marcó 5 baterías (9, 10, 13, 14, 15, entre +5,6 y +12,9 puntos sobre la mediana ~61 %) mientras cargaban a ~15 A: valorar subir `soc_alarm_threshold`. En el log aparece un login fallido del usuario "torr" (no existe).
 - 2026-12-04: **versión 3.4** (solo en el código): ciclos no bloqueantes, control de comunicación por batería con alarma propia y alarma general, medias recalculadas con las baterías activas, parámetro `comm_alarm_failures`, columna "Alarma comunicación" en la web. Probada con batería muerta/recuperada y ciclos corruptos (simulados) y en navegador. Copia previa: `../pylontech_v2.2_es_backup_20261204_antes-3.4/`.
 - 2026-12-04: 3.4 construida, subida (3.4 y latest) y redesplegada en server01. Comprobado por el registro en Dockhand: arranca como v3.4, descubrimiento publicado, ciclos verificados batería a batería, MQTT sin errores y 0 avisos. Desde ahora Claude ya no puede entrar en la web de server01: Fernan cambió la contraseña de `admin` (admin/admin falla); la comprobación se hace por el registro de Dockhand.
+- 2026-12-04: **versión 3.5**: `potencia` y `energia` por batería y del sistema (necesarias para la migración de Home Assistant desde Node-RED).
