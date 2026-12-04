@@ -846,8 +846,9 @@ struct BatAlarms {
   bool any() const { return v || i || t || s; }
 };
 
-// SOC de cada batería frente a la media de todas: desviación en puntos de SOC
-// y alarma si supera el umbral configurado (soc_alarm_threshold).
+// SOC de cada batería frente a la MEDIANA de todas (no se deja arrastrar por
+// una batería desviada): desviación en puntos de SOC y alarma si supera el
+// umbral configurado (soc_alarm_threshold).
 struct SocInfo {
   double avg = 0, max_abs = 0;
   vector<double> dev;
@@ -861,7 +862,7 @@ static SocInfo soc_info() {
   r.alarm.assign(n, false);
   vector<double> socs(n, 0.0);
   vector<bool> has(n, false);
-  double sum = 0;
+  vector<double> valid;
   int cnt = 0;
   for (int i = 0; i < n; ++i) {
     const auto &cells = g_batteries[i].cells;
@@ -870,11 +871,13 @@ static SocInfo soc_info() {
     for (const auto &c : cells) s += c["soc"].get<double>();
     socs[i] = s / cells.size();
     has[i] = true;
-    sum += socs[i];
+    valid.push_back(socs[i]);
     cnt++;
   }
   if (cnt == 0) return r;
-  r.avg = sum / cnt;
+  std::sort(valid.begin(), valid.end());
+  r.avg = (cnt % 2 == 1) ? valid[cnt / 2]
+                         : (valid[cnt / 2 - 1] + valid[cnt / 2]) / 2.0; // mediana
   for (int i = 0; i < n; ++i) {
     if (!has[i]) continue;
     r.dev[i] = socs[i] - r.avg;

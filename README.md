@@ -64,7 +64,7 @@ Abre `http://[servidor]:61616`. Usuario y contraseña iniciales: **`admin` / `ad
 | `delay_between_batteries` | 2000 | Pausa entre baterías (ms, mínimo 100) |
 | `delay_between_cycle_battery` | 5 | Minutos que se repite la lectura `bat` antes de volver a leer los ciclos |
 | `cycles_interval_hours` | 12 | Cada cuántas horas se leen y verifican los ciclos (1–168) |
-| `soc_alarm_threshold` | 5 | Alarma de SOC: puntos de % de diferencia entre el SOC de una batería y la media de todas (0–100) |
+| `soc_alarm_threshold` | 5 | Alarma de SOC: puntos de % de diferencia entre el SOC de una batería y la mediana de todas (0–100) |
 | `mqtt_broker_ip` / `mqtt_broker_port` | — / 1883 | Broker MQTT |
 | `mqtt_user` / `mqtt_password` | vacío | Credenciales MQTT (vacío = sin autenticación) |
 | `mqtt_topic_base` | `homeassistant/pylon` | Topic base de todos los datos |
@@ -90,8 +90,8 @@ Con `BASE` = `mqtt_topic_base`:
 
 - Una celda está en alarma de un tipo (voltaje, corriente o temperatura) si su estado no es `Normal`.
 - **Sistema** (`total_system`): `alarma_voltage`, `alarma_corriente`, `alarma_temperatura`, `alarma_soc` y `alarma_general` (que también tiene en cuenta la de SOC). Valen `OK` si ninguna batería tiene alarma de ese tipo y `ALARMA` si alguna la tiene.
-- **Batería** (`total_battery`): `alarma_voltage`, `alarma_corriente`, `alarma_temperatura` y `alarma_soc` de cada batería (`OK` / `ALARMA`), y `desviacion_soc` (puntos de SOC respecto a la media; en el sistema, `desviacion_soc_max`).
-- **SOC:** una batería está en alarma si su SOC (media de sus celdas) se desvía de la media de todas las baterías más que `soc_alarm_threshold`. Como la media incluye a la batería desviada, esta puede arrastrar a las demás.
+- **Batería** (`total_battery`): `alarma_voltage`, `alarma_corriente`, `alarma_temperatura` y `alarma_soc` de cada batería (`OK` / `ALARMA`), y `desviacion_soc` (puntos de SOC respecto a la mediana; en el sistema, `desviacion_soc_max`).
+- **SOC:** una batería está en alarma si su SOC (media de sus celdas) se desvía de la **mediana** de todas las baterías más que `soc_alarm_threshold`. La mediana no se deja arrastrar por una batería desviada (con 2 baterías coincide con la media).
 - **Celda** (`BASE/batNN/alarmas`): solo se publica si hay alguna; indica las celdas y los parámetros en alarma con su estado y valor, p. ej.
   `{"num_celdas":1,"celdas":{"3":{"voltage":{"estado":"High","valor":3.62}}}}`.
   Cuando se despeja, se envía una vez `{"num_celdas":0,"celdas":{}}`.
