@@ -1,17 +1,34 @@
 services:
-    pylontech-monitor:
-        image: pajaropinto/pylontech_monitor_es:latest
-        container_name: pylontech-monitor
-        volumes:
-            - /main/storage/docker/pylontech_monitor/config:/app/config
-            - /main/storage/docker/pylontech_monitor/log:/app/logs
-        restart: always
-        networks:
-            homeassistant:
-                ipv4_address: 172.100.0.85
-        ports:
-            - "61616:61616"
+  pylontech-monitor:
+    image: pajaropinto/pylontech_monitor_es:latest
+    pull_policy: always
+    container_name: pylontech-monitor
+    restart: always
+
+    ports:
+      - "61616:61616"
+
+    volumes:
+      # Configuración (app_config.json) y usuarios (users.json)
+      - /main/storage/docker/pylontech_monitor/config:/app/config
+      - /etc/localtime:/etc/localtime:ro
+
+    environment:
+      - TZ=Europe/Madrid
+
+    networks:
+      homeassistant:
+        ipv4_address: 172.100.0.85
+
+    # El HEALTHCHECK ya viene definido en la imagen
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
 networks:
-    homeassistant:
-        external: true
-        name: homeassistant
+  homeassistant:
+    external: true
+    name: homeassistant
