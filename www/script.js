@@ -46,7 +46,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         function showConfigStatus(message, isError = false) {
             statusDiv.textContent = message;
-            statusDiv.style.color = isError ? 'red' : 'green';
+            statusDiv.className = isError ? 'msg-error' : 'msg-ok';
         }
 
         async function loadConfig() {
@@ -72,10 +72,10 @@ document.addEventListener('DOMContentLoaded', () => {
                         ? '(guardada; dejar vacío para no cambiarla)'
                         : '(sin contraseña)';
                 }
-                showConfigStatus('✅ Configuración cargada correctamente.');
+                showConfigStatus('Configuración cargada correctamente.');
             } catch (error) {
                 console.error('Error al cargar la configuración:', error);
-                showConfigStatus('❌ Error al cargar la configuración: ' + error.message, true);
+                showConfigStatus('Error al cargar la configuración: ' + error.message, true);
             }
         }
 
@@ -120,11 +120,11 @@ document.addEventListener('DOMContentLoaded', () => {
                     const err = await response.json().catch(() => ({}));
                     throw new Error(err.error || `HTTP error! status: ${response.status}`);
                 }
-                showConfigStatus('✅ Configuración guardada correctamente.');
+                showConfigStatus('Configuración guardada correctamente.');
                 setTimeout(() => window.location.reload(), 1200);
             } catch (error) {
                 console.error('Error al guardar la configuración:', error);
-                showConfigStatus('❌ Error al salvar: ' + error.message, true);
+                showConfigStatus('Error al salvar: ' + error.message, true);
             }
         }
 
@@ -142,16 +142,17 @@ const batteryCellAlarms = {}; // Celdas en alarma por batería
 function alarmHtml(v) {
     if (v === undefined || v === null) return '-';
     return v === 'OK'
-        ? '<span style="color: #2e7d32;">OK</span>'
-        : '<span style="color: #c62828; font-weight: bold;">' + v + '</span>';
+        ? '<span class="pill pill-ok">OK</span>'
+        : '<span class="pill pill-alarm">' + esc(v) + '</span>';
 }
 
 function alarmSocHtml(bat) {
     if (bat.alarma_soc === undefined || bat.alarma_soc === null) return '-';
     const dev = (bat.desviacion_soc === undefined) ? '' : ` (${bat.desviacion_soc > 0 ? '+' : ''}${bat.desviacion_soc})`;
+    const devHtml = dev ? `<span class="dev">${dev}</span>` : '';
     return bat.alarma_soc === 'OK'
-        ? `<span style="color: #2e7d32;">OK${dev}</span>`
-        : `<span style="color: #c62828; font-weight: bold;">${bat.alarma_soc}${dev}</span>`;
+        ? `<span class="pill pill-ok">OK${devHtml}</span>`
+        : `<span class="pill pill-alarm">${esc(bat.alarma_soc)}${devHtml}</span>`;
 }
 
 function formatDuration(seconds) {
@@ -165,14 +166,14 @@ function updateCiclosStatus(c, now) {
     if (!el || !c) return;
     const pend = (c.pendientes && c.pendientes.length) ? c.pendientes : [];
     if (!c.verificadas) {
-        el.innerHTML = `⏳ Leyendo y verificando los ciclos de las baterías${pend.length ? ' · pendientes: ' + pend.join(', ') : ''}...`;
+        el.innerHTML = `Leyendo y verificando los ciclos de las baterías${pend.length ? ' · pendientes: ' + pend.join(', ') : ''}...`;
         return;
     }
     const ago = now - c.ultima_lectura;
     const next = c.proxima_lectura - now;
-    let txt = `🔄 Ciclos verificados hace ${formatDuration(ago)} (máximo: <b>${c.maximo}</b>) · próxima lectura en ${formatDuration(next)}`;
+    let txt = `Ciclos verificados hace ${formatDuration(ago)} (máximo: <b>${c.maximo}</b>) · próxima lectura en ${formatDuration(next)}`;
     if (pend.length) {
-        txt += `<br><span style="color: #c62828;">⚠ Ciclos sin verificar en las baterías ${pend.join(', ')} (se reintenta en cada ciclo); el máximo es de ${c.verificadas}/${c.total}</span>`;
+        txt += ` · <span class="warn-text">Ciclos sin verificar en las baterías ${pend.join(', ')} (se reintenta en cada ciclo); el máximo es de ${c.verificadas}/${c.total}</span>`;
     }
     el.innerHTML = txt;
 }
@@ -190,6 +191,12 @@ function estadoCorto(e) {
     return ({ 'Cargando': 'Carga', 'Descargando': 'Descarga' })[e] || e;
 }
 
+function estadoHtml(e) {
+    if (!e) return '-';
+    const cls = { 'Cargando': 'estado-carga', 'Descargando': 'estado-descarga', 'Sin comunicación': 'estado-sin' }[e] || '';
+    return `<span class="estado ${cls}">${esc(estadoCorto(e))}</span>`;
+}
+
 function esc(t) {
     return String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
@@ -201,7 +208,7 @@ function updateSystemTable(data) {
     document.getElementById('sys_soc').textContent = data.soc || '-';
     document.getElementById('sys_power').textContent = (data.potencia === undefined || data.potencia === null) ? '-' : data.potencia;
     document.getElementById('sys_energy').textContent = (data.energia === undefined || data.energia === null) ? '-' : data.energia;
-    document.getElementById('sys_status').textContent = estadoCorto(data.estado);
+    document.getElementById('sys_status').innerHTML = estadoHtml(data.estado);
     document.getElementById('sys_coulomb').textContent = val(data.capacidad_ah);
     document.getElementById('sys_soh').textContent = val(data.soh_min);
     document.getElementById('sys_deseq').textContent = val(data.desequilibrio_max_mv);
@@ -243,7 +250,7 @@ function updateBatteryTable(data) {
             <td>${bat.soc || '-'}</td>
             <td>${(bat.potencia === undefined || bat.potencia === null) ? '-' : bat.potencia}</td>
             <td>${(bat.energia === undefined || bat.energia === null) ? '-' : bat.energia}</td>
-            <td>${estadoCorto(bat.estado)}</td>
+            <td class="nowrap">${estadoHtml(bat.estado)}</td>
             <td>${val(bat.capacidad_ah)}</td>
             <td>${(bat.cycle === undefined || bat.cycle === null) ? '-' : bat.cycle}</td>
             <td>${val(bat.soh)}</td>
@@ -269,7 +276,7 @@ function cellAlarmsHtml(batId) {
         const det = Object.keys(c).map(k => `${esc(k)}: ${esc(c[k].estado)} (${esc(c[k].valor)})`).join(', ');
         return `<li>Celda ${cell}: ${det}</li>`;
     }).join('');
-    return `<div style="color: #c62828; margin-bottom: 8px;"><b>⚠ Celdas en alarma (${al.num_celdas}):</b><ul style="margin: 4px 0;">${items}</ul></div>`;
+    return `<div class="cell-alarms"><b>Celdas en alarma (${al.num_celdas}):</b><ul>${items}</ul></div>`;
 }
 
 function updateBatteriesDisplay() {
@@ -292,62 +299,71 @@ function updateBatteriesDisplay() {
                 const data = batteryRawData[batId];
 
                 if (data && Object.keys(data).length > 0) {
-                    // Crear tabla para esta batería
-                    let tableHtml = `
-                        <h3 style="margin-top: 0; color: #333;">🔋 Batería ${i}</h3>
-                        ${cellAlarmsHtml(batId)}
-                        <table class="data-table battery-detail-table" style="width: 100%; border-collapse: collapse; margin-bottom: 15px;">
-                            <thead>
-                                <tr>
-                                    <th style="border: 1px solid #ddd; padding: 8px; background-color: #f2f2f2;">Celda</th>
-                                    <th style="border: 1px solid #ddd; padding: 8px; background-color: #f2f2f2;">Voltaje (V)</th>
-                                    <th style="border: 1px solid #ddd; padding: 8px; background-color: #f2f2f2;">Corriente (A)</th>
-                                    <th style="border: 1px solid #ddd; padding: 8px; background-color: #f2f2f2;">Temperatura (°C)</th>
-                                    <th style="border: 1px solid #ddd; padding: 8px; background-color: #f2f2f2;">SOC (%)</th>
-                                    <th style="border: 1px solid #ddd; padding: 8px; background-color: #f2f2f2;">Estado</th>
-                                    <th style="border: 1px solid #ddd; padding: 8px; background-color: #f2f2f2;">Coulomb (Ah)</th>
-                                    <th style="border: 1px solid #ddd; padding: 8px; background-color: #f2f2f2;">Balance</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                    `;
-
-                    // Ordenar celdas por número
+                    const tot = (liveBatteries || {})['battery_' + i] || {};
                     const sortedCells = Object.keys(data).sort((a, b) => parseInt(a) - parseInt(b));
+                    const volts = sortedCells.map(c => parseFloat(data[c] && data[c].voltage)).filter(v => !isNaN(v));
+                    const vMin = volts.length ? Math.min(...volts) : null;
+                    const vMax = volts.length ? Math.max(...volts) : null;
+                    const meta = [];
+                    if (tot.voltage) meta.push(`<span><b>${esc(tot.voltage)}</b> V</span>`);
+                    if (tot.corriente !== undefined && tot.corriente !== null) meta.push(`<span><b>${esc(tot.corriente)}</b> A</span>`);
+                    if (tot.soc !== undefined && tot.soc !== null) meta.push(`<span>SOC <b>${esc(tot.soc)}</b> %</span>`);
+                    if (tot.desequilibrio_mv !== undefined && tot.desequilibrio_mv !== null) meta.push(`<span>Δ <b>${esc(tot.desequilibrio_mv)}</b> mV</span>`);
+                    if (tot.estado) meta.push(estadoHtml(tot.estado));
 
+                    let rows = '';
                     sortedCells.forEach(cellNum => {
                         const cell = data[cellNum];
                         if (!cell) return;
-
-                        tableHtml += `
-                            <tr style="background-color: ${parseInt(cellNum) % 2 === 0 ? '#f9f9f9' : 'white'};">
-                                <td style="border: 1px solid #ddd; padding: 8px; text-align: center;">${cellNum}</td>
-                                <td style="border: 1px solid #ddd; padding: 8px; text-align: center;">${cell.voltage !== undefined ? parseFloat(cell.voltage).toFixed(3) : '-'}</td>
-                                <td style="border: 1px solid #ddd; padding: 8px; text-align: center;">${cell.corriente !== undefined ? parseFloat(cell.corriente).toFixed(3) : '-'}</td>
-                                <td style="border: 1px solid #ddd; padding: 8px; text-align: center;">${cell.temperatura !== undefined ? parseFloat(cell.temperatura).toFixed(1) : '-'}</td>
-                                <td style="border: 1px solid #ddd; padding: 8px; text-align: center;">${cell.soc !== undefined ? parseFloat(cell.soc).toFixed(1) : '-'}</td>
-                                <td style="border: 1px solid #ddd; padding: 8px; text-align: center;">${cell.estado || '-'}</td>
-                                <td style="border: 1px solid #ddd; padding: 8px; text-align: center;">${cell.coulomb !== undefined ? parseFloat(cell.coulomb).toFixed(3) : '-'}</td>
-                                <td style="border: 1px solid #ddd; padding: 8px; text-align: center;">${cell.balance ? 'Sí' : 'No'}</td>
-                            </tr>
-                        `;
+                        const v = parseFloat(cell.voltage);
+                        let vCls = '';
+                        if (!isNaN(v) && vMax !== vMin) vCls = v === vMin ? 'cell-min' : (v === vMax ? 'cell-max' : '');
+                        rows += `
+                            <tr>
+                                <td>${esc(cellNum)}</td>
+                                <td class="${vCls}">${!isNaN(v) ? v.toFixed(3) : '-'}</td>
+                                <td>${cell.corriente !== undefined ? parseFloat(cell.corriente).toFixed(3) : '-'}</td>
+                                <td>${cell.temperatura !== undefined ? parseFloat(cell.temperatura).toFixed(1) : '-'}</td>
+                                <td>${cell.soc !== undefined ? parseFloat(cell.soc).toFixed(1) : '-'}</td>
+                                <td>${esc(cell.estado || '-')}</td>
+                                <td>${cell.coulomb !== undefined ? parseFloat(cell.coulomb).toFixed(3) : '-'}</td>
+                                <td>${cell.balance ? 'Sí' : 'No'}</td>
+                            </tr>`;
                     });
 
-                    tableHtml += `
-                            </tbody>
-                        </table>
-                    `;
-
-                    html += `<div style="margin-bottom: 30px;">${tableHtml}</div>`;
+                    html += `
+                        <section class="card flush battery-card">
+                            <div class="card-head">
+                                <h3>Batería ${i}</h3>
+                                <div class="battery-meta">${meta.join('')}</div>
+                            </div>
+                            ${cellAlarmsHtml(batId)}
+                            <div class="table-wrap">
+                                <table class="data-table battery-detail-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Celda</th>
+                                            <th>Voltaje (V)</th>
+                                            <th>Corriente (A)</th>
+                                            <th>Temp. (°C)</th>
+                                            <th>SOC (%)</th>
+                                            <th>Estado</th>
+                                            <th>Coulomb (Ah)</th>
+                                            <th>Balance</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>${rows}</tbody>
+                                </table>
+                            </div>
+                        </section>`;
                 } else {
                     const tot = (liveBatteries || {})['battery_' + i];
                     const sinCom = tot && tot.estado === 'Sin comunicación';
                     html += `
-                        <div style="margin-bottom: 20px; padding: 15px; border: 1px solid ${sinCom ? '#e57373' : '#eee'}; border-radius: 8px; background: ${sinCom ? '#ffebee' : '#fafafa'};">
-                            <h3 style="margin-top: 0; color: ${sinCom ? '#c62828' : '#666'};">🔋 Batería ${i}</h3>
-                            <p style="color: ${sinCom ? '#c62828' : '#888'};">${sinCom ? '⚠ Sin comunicación con esta batería' : 'Esperando datos...'}</p>
-                        </div>
-                    `;
+                        <section class="card battery-card placeholder${sinCom ? ' offline' : ''}">
+                            <h3>Batería ${i}</h3>
+                            <p>${sinCom ? 'Sin comunicación con esta batería' : 'Esperando datos...'}</p>
+                        </section>`;
                 }
             }
 
@@ -355,7 +371,7 @@ function updateBatteriesDisplay() {
         })
         .catch(error => {
             console.error('Error al cargar configuración:', error);
-            container.innerHTML = '<p style="color: red;">❌ Error al cargar la configuración</p>';
+            container.innerHTML = '<p class="msg-error">Error al cargar la configuración</p>';
         });
 }
 
@@ -402,14 +418,14 @@ async function pollData() {
 
         const age = d.updated ? (d.now - d.updated) : null;
         if (age === null) {
-            updateMqttStatus('connecting', '⏳ Esperando la primera lectura de las baterías...');
+            updateMqttStatus('connecting', 'Esperando la primera lectura de las baterías...');
         } else if (age > 120) {
-            updateMqttStatus('disconnected', `⚠️ Sin datos nuevos desde hace ${age} s (revisa el conversor de las baterías)`);
+            updateMqttStatus('disconnected', `Sin datos nuevos desde hace ${age} s (revisa el conversor de las baterías)`);
         } else {
-            updateMqttStatus('connected', `✅ Datos recibidos (hace ${age} s)`);
+            updateMqttStatus('connected', `En línea · datos de hace ${age} s`);
         }
     } catch (e) {
-        updateMqttStatus('disconnected', '❌ Sin conexión con la aplicación');
+        updateMqttStatus('disconnected', 'Sin conexión con la aplicación');
     } finally {
         pollBusy = false;
     }

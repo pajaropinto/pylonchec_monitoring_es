@@ -3,7 +3,7 @@ function showMsg(id, text, isError) {
     const el = document.getElementById(id);
     if (!el) return;
     el.textContent = text;
-    el.style.color = isError ? 'red' : 'green';
+    el.className = isError ? 'msg-error' : 'msg-ok';
 }
 
 async function postJson(url, data) {
@@ -34,13 +34,13 @@ async function loadUsers() {
                 <td>${escapeHtml(u.username)}</td>
                 <td>${escapeHtml(u.role)}</td>
                 <td>
-                    <button data-act="edit" data-user="${escapeHtml(u.username)}" data-role="${escapeHtml(u.role)}">Editar</button>
-                    <button data-act="del" data-user="${escapeHtml(u.username)}">Eliminar</button>
+                    <button class="small" data-act="edit" data-user="${escapeHtml(u.username)}" data-role="${escapeHtml(u.role)}">Editar</button>
+                    <button class="small danger" data-act="del" data-user="${escapeHtml(u.username)}">Eliminar</button>
                 </td>`;
             tbody.appendChild(tr);
         });
     } catch (e) {
-        showMsg('usersStatus', '❌ ' + e.message, true);
+        showMsg('usersStatus', e.message, true);
     }
 }
 
@@ -51,18 +51,18 @@ document.addEventListener('DOMContentLoaded', () => {
         e.preventDefault();
         const n1 = document.getElementById('new_password').value;
         const n2 = document.getElementById('new_password2').value;
-        if (n1 !== n2) return showMsg('passwordStatus', '❌ Las contraseñas nuevas no coinciden', true);
+        if (n1 !== n2) return showMsg('passwordStatus', 'Las contraseñas nuevas no coinciden', true);
         try {
             await postJson('/api/password', {
                 old_password: document.getElementById('old_password').value,
                 new_password: n1
             });
             pwForm.reset();
-            showMsg('passwordStatus', '✅ Contraseña cambiada', false);
+            showMsg('passwordStatus', 'Contraseña cambiada', false);
             const warn = document.getElementById('defaultPwWarning');
             if (warn) warn.style.display = 'none';
         } catch (err) {
-            showMsg('passwordStatus', '❌ ' + err.message, true);
+            showMsg('passwordStatus', err.message, true);
         }
     });
 
@@ -80,10 +80,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 password: document.getElementById('user_password').value
             });
             userForm.reset();
-            showMsg('usersStatus', '✅ Usuario guardado', false);
+            showMsg('usersStatus', 'Usuario guardado', false);
             loadUsers();
         } catch (err) {
-            showMsg('usersStatus', '❌ ' + err.message, true);
+            showMsg('usersStatus', err.message, true);
         }
     });
 
@@ -100,14 +100,14 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!confirm(`¿Eliminar el usuario "${name}"?`)) return;
             try {
                 await postJson('/api/users/delete', { username: name });
-                showMsg('usersStatus', '✅ Usuario eliminado', false);
+                showMsg('usersStatus', 'Usuario eliminado', false);
                 if (window.currentUser && window.currentUser.username === name) {
                     window.location.href = '/login.html';
                     return;
                 }
                 loadUsers();
             } catch (err) {
-                showMsg('usersStatus', '❌ ' + err.message, true);
+                showMsg('usersStatus', err.message, true);
             }
         }
     });

@@ -15,7 +15,7 @@ document.getElementById('loginForm').addEventListener('submit', async (e) => {
         if (!response.ok) throw new Error(data.error || ('Error ' + response.status));
         window.location.href = '/';
     } catch (err) {
-        status.textContent = '❌ ' + err.message;
+        status.textContent = err.message;
         document.getElementById('password').value = '';
     }
 });

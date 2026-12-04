@@ -22,7 +22,13 @@ function applyRole(me) {
     const ver = document.getElementById('appVersion');
     if (ver && me.version) ver.textContent = 'v' + me.version;
     const who = document.getElementById('currentUserName');
-    if (who) who.textContent = `👤 ${me.username} (${me.role})`;
+    if (who) {
+        who.textContent = me.username + ' ';
+        const r = document.createElement('span');
+        r.className = 'role';
+        r.textContent = '(' + me.role + ')';
+        who.appendChild(r);
+    }
     document.querySelectorAll('.admin-only').forEach(el => {
         el.style.display = me.role === 'admin' ? '' : 'none';
     });

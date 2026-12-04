@@ -4,6 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="light dark">
     <title>Monitor Pylontech</title>
     <link rel="stylesheet" href="style.css">
     <script src="auth.js"></script>
@@ -11,271 +12,284 @@
 
 <body>
     <div class="container">
-        <h1>🔋 Monitor Pylontech <small id="appVersion" style="font-size: 16px; color: #888;"></small></h1>
-        <div style="text-align: right; margin-bottom: 8px;">
-            <span id="currentUserName"></span>
-            <button onclick="logout()">Salir</button>
-        </div>
-        <div id="defaultPwWarning" style="display: none; background: #fff3cd; border: 1px solid #ffc107; padding: 8px; border-radius: 6px; margin-bottom: 10px;">
-            ⚠️ Estás usando la contraseña por defecto (admin/admin). Cámbiala en la pestaña Usuarios.
+        <header class="app-header">
+            <h1 class="brand">
+                <span class="brand-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="17" height="10" rx="2"/><path d="M22 11v2"/><path d="M11 9l-2 3h3l-2 3"/></svg>
+                </span>
+                Monitor Pylontech
+                <span id="appVersion" class="version"></span>
+            </h1>
+            <div class="user-box">
+                <span id="currentUserName"></span>
+                <button class="small" onclick="logout()">Salir</button>
+            </div>
+        </header>
+
+        <div id="defaultPwWarning" class="notice notice-warn" style="display: none;">
+            Estás usando la contraseña por defecto (admin/admin). Cámbiala en la pestaña Usuarios.
         </div>
 
         <!-- Pestañas -->
-        <div class="tabs">
-            <button class="tab-button active" onclick="openTab(event, 'tab1')">📊 Totales</button>
-            <button class="tab-button" onclick="openTab(event, 'tab2')">🔋 Baterías</button>
-            <button class="tab-button admin-only" style="display: none;" onclick="openTab(event, 'tab3')">⚙️ Configuración</button>
-            <button class="tab-button" onclick="openTab(event, 'tab5')">👥 Usuarios</button>
-        </div>
+        <nav class="tabs">
+            <button class="tab-button active" onclick="openTab(event, 'tab1')">Totales</button>
+            <button class="tab-button" onclick="openTab(event, 'tab2')">Baterías</button>
+            <button class="tab-button admin-only" style="display: none;" onclick="openTab(event, 'tab3')">Configuración</button>
+            <button class="tab-button" onclick="openTab(event, 'tab5')">Usuarios</button>
+        </nav>
 
         <!-- Pestaña 1: Totales -->
         <div id="tab1" class="tab-content" style="display: block;">
-            <h2>📊 Totales del Sistema</h2>
-            <div id="mqttStatus" class="status-indicator"></div>
-            <div id="ciclosStatus" style="text-align: center; margin: -10px 0 18px 0; color: #555;"></div>
+            <div class="status-bar">
+                <div id="mqttStatus" class="status-indicator"></div>
+                <div id="ciclosStatus"></div>
+            </div>
 
-            <table id="systemTable" class="data-table">
-                <thead>
-                    <tr>
-                        <th>Voltaje (V)</th>
-                        <th>Corriente (A)</th>
-                        <th>Temperatura (°C)</th>
-                        <th>SOC (%)</th>
-                        <th>Potencia (W)</th>
-                        <th>Energía (kWh)</th>
-                        <th>Estado</th>
-                        <th>Capacidad (Ah)</th>
-                        <th>Ciclos</th>
-                        <th>SOH mín. (%)</th>
-                        <th>Δ celdas máx. (mV)</th>
-                        <th>Alarma voltaje</th>
-                        <th>Alarma corriente</th>
-                        <th>Alarma temperatura</th>
-                        <th>Alarma SOC</th>
-                        <th>Alarma deseq.</th>
-                        <th>Alarma BMS</th>
-                        <th>Alarma comunicación</th>
-                        <th>Alarma general</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td id="sys_voltage">-</td>
-                        <td id="sys_current">-</td>
-                        <td id="sys_temp">-</td>
-                        <td id="sys_soc">-</td>
-                        <td id="sys_power">-</td>
-                        <td id="sys_energy">-</td>
-                        <td id="sys_status">-</td>
-                        <td id="sys_coulomb">-</td>
-                        <td id="sys_cycle">-</td>
-                        <td id="sys_soh">-</td>
-                        <td id="sys_deseq">-</td>
-                        <td id="sys_alarm_v">-</td>
-                        <td id="sys_alarm_i">-</td>
-                        <td id="sys_alarm_t">-</td>
-                        <td id="sys_alarm_s">-</td>
-                        <td id="sys_alarm_d">-</td>
-                        <td id="sys_alarm_b">-</td>
-                        <td id="sys_alarm_c">-</td>
-                        <td id="sys_alarm_g">-</td>
-                    </tr>
-                </tbody>
-            </table>
+            <section class="card flush">
+                <div class="card-head"><h2>Totales del sistema</h2></div>
+                <div class="table-wrap">
+                    <table id="systemTable" class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Voltaje (V)</th>
+                                <th>Corriente (A)</th>
+                                <th>Temperatura (°C)</th>
+                                <th>SOC (%)</th>
+                                <th>Potencia (W)</th>
+                                <th>Energía (kWh)</th>
+                                <th>Estado</th>
+                                <th>Capacidad (Ah)</th>
+                                <th>Ciclos</th>
+                                <th>SOH mín. (%)</th>
+                                <th>Δ celdas máx. (mV)</th>
+                                <th>Alarma voltaje</th>
+                                <th>Alarma corriente</th>
+                                <th>Alarma temperatura</th>
+                                <th>Alarma SOC</th>
+                                <th>Alarma deseq.</th>
+                                <th>Alarma BMS</th>
+                                <th>Alarma comunicación</th>
+                                <th>Alarma general</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td id="sys_voltage">-</td>
+                                <td id="sys_current">-</td>
+                                <td id="sys_temp">-</td>
+                                <td id="sys_soc">-</td>
+                                <td id="sys_power">-</td>
+                                <td id="sys_energy">-</td>
+                                <td id="sys_status">-</td>
+                                <td id="sys_coulomb">-</td>
+                                <td id="sys_cycle">-</td>
+                                <td id="sys_soh">-</td>
+                                <td id="sys_deseq">-</td>
+                                <td id="sys_alarm_v">-</td>
+                                <td id="sys_alarm_i">-</td>
+                                <td id="sys_alarm_t">-</td>
+                                <td id="sys_alarm_s">-</td>
+                                <td id="sys_alarm_d">-</td>
+                                <td id="sys_alarm_b">-</td>
+                                <td id="sys_alarm_c">-</td>
+                                <td id="sys_alarm_g">-</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
 
-            <h2>🔋 Totales por Batería</h2>
-            <table id="batteryTable" class="data-table">
-                <thead>
-                    <tr>
-                        <th>Batería</th>
-                        <th>Voltaje (V)</th>
-                        <th>Corriente (A)</th>
-                        <th>Temperatura (°C)</th>
-                        <th>SOC (%)</th>
-                        <th>Potencia (W)</th>
-                        <th>Energía (kWh)</th>
-                        <th>Estado</th>
-                        <th>Capacidad (Ah)</th>
-                        <th>Ciclos</th>
-                        <th>SOH (%)</th>
-                        <th class="nowrap">Δ celdas (mV)</th>
-                        <th>Alarma V</th>
-                        <th>Alarma I</th>
-                        <th>Alarma T</th>
-                        <th>Alarma SOC</th>
-                        <th>Alarma deseq.</th>
-                        <th>Alarma BMS</th>
-                        <th>Alarma com.</th>
-                    </tr>
-                </thead>
-                <tbody id="batteryTableBody">
-                </tbody>
-            </table>
+            <section class="card flush">
+                <div class="card-head"><h2>Totales por batería</h2></div>
+                <div class="table-wrap">
+                    <table id="batteryTable" class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Batería</th>
+                                <th>Voltaje (V)</th>
+                                <th>Corriente (A)</th>
+                                <th>Temperatura (°C)</th>
+                                <th>SOC (%)</th>
+                                <th>Potencia (W)</th>
+                                <th>Energía (kWh)</th>
+                                <th>Estado</th>
+                                <th>Capacidad (Ah)</th>
+                                <th>Ciclos</th>
+                                <th>SOH (%)</th>
+                                <th class="nowrap">Δ celdas (mV)</th>
+                                <th>Alarma V</th>
+                                <th>Alarma I</th>
+                                <th>Alarma T</th>
+                                <th>Alarma SOC</th>
+                                <th>Alarma deseq.</th>
+                                <th>Alarma BMS</th>
+                                <th>Alarma com.</th>
+                            </tr>
+                        </thead>
+                        <tbody id="batteryTableBody">
+                        </tbody>
+                    </table>
+                </div>
+            </section>
         </div>
 
         <!-- Pestaña 2: Baterías -->
         <div id="tab2" class="tab-content" style="display: none;">
-            <h2>🔋 Datos por Batería</h2>
-            <div id="batteriesContainer">
-                <p>Cargando datos de baterías...</p>
+            <div id="batteriesContainer" class="battery-grid">
+                <p class="subtle">Cargando datos de baterías...</p>
             </div>
         </div>
 
         <!-- Pestaña 3: Configuración -->
         <div id="tab3" class="tab-content admin-only" style="display: none;">
-            <h2>⚙️ Configuración del Sistema</h2>
+            <section class="card">
+                <h2>Configuración del sistema</h2>
+                <div class="config-section">
+                    <div class="form-title">Baterías y consola</div>
+                    <div class="config-group">
+                        <label for="num_batteries">Número de baterías instaladas (1-16):</label>
+                        <input type="number" id="num_batteries" min="1" max="16">
+                    </div>
+                    <div class="config-group">
+                        <label for="battery_tcp_ip">IP del interface TCP/Serial:</label>
+                        <input type="text" id="battery_tcp_ip" placeholder="10.0.0.234">
+                    </div>
+                    <div class="config-group">
+                        <label for="battery_tcp_port">Puerto del interface TCP/Serial:</label>
+                        <input type="number" id="battery_tcp_port" min="1" max="65535">
+                    </div>
+                    <div class="config-group">
+                        <label for="delay_between_batteries">Pausa entre órdenes a la consola (ms):</label>
+                        <input type="number" id="delay_between_batteries" min="100">
+                    </div>
+                    <div class="config-group">
+                        <label for="delay_between_cycle_battery">Revisar configuración y ciclos cada (min):</label>
+                        <input type="number" id="delay_between_cycle_battery" min="1">
+                    </div>
+                    <div class="config-group">
+                        <label for="cycles_interval_hours">Leer ciclos cada (horas):</label>
+                        <input type="number" id="cycles_interval_hours" min="1" max="168">
+                    </div>
+                    <div class="config-group">
+                        <label for="cells_per_cycle">Baterías con detalle de celdas por ciclo:</label>
+                        <input type="number" id="cells_per_cycle" min="1" max="16">
+                    </div>
 
-            <div class="config-section">
-                <div class="config-group">
-                    <label for="num_batteries">Número de baterías instaladas (1-16):</label>
-                    <input type="number" id="num_batteries" min="1" max="16">
+                    <div class="form-title">Alarmas</div>
+                    <div class="config-group">
+                        <label for="cell_imbalance_mv">Umbral alarma de desequilibrio de celdas (mV):</label>
+                        <input type="number" id="cell_imbalance_mv" min="10" max="1000">
+                    </div>
+                    <div class="config-group">
+                        <label for="comm_alarm_failures">Fallos seguidos para alarma de comunicación:</label>
+                        <input type="number" id="comm_alarm_failures" min="1" max="20">
+                    </div>
+                    <div class="config-group">
+                        <label for="soc_alarm_threshold">Umbral alarma de SOC (puntos sobre la mediana de las de su tamaño):</label>
+                        <input type="number" id="soc_alarm_threshold" min="0" max="100" step="0.5">
+                    </div>
+
+                    <div class="form-title">MQTT y Home Assistant</div>
+                    <div class="config-group">
+                        <label for="mqtt_broker_ip">IP del Broker MQTT:</label>
+                        <input type="text" id="mqtt_broker_ip" placeholder="10.0.0.250">
+                    </div>
+                    <div class="config-group">
+                        <label for="mqtt_broker_port">Puerto MQTT:</label>
+                        <input type="number" id="mqtt_broker_port" min="1" max="65535">
+                    </div>
+                    <div class="config-group">
+                        <label for="mqtt_user">Usuario MQTT:</label>
+                        <input type="text" id="mqtt_user">
+                    </div>
+                    <div class="config-group">
+                        <label for="mqtt_password">Contraseña MQTT:</label>
+                        <input type="password" id="mqtt_password">
+                    </div>
+                    <div class="config-group">
+                        <label for="mqtt_publish_interval_s">Publicar totales en MQTT cada (s):</label>
+                        <input type="number" id="mqtt_publish_interval_s" min="5" max="600">
+                    </div>
+                    <div class="config-group">
+                        <label for="mqtt_topic_base">Topic base de los datos:</label>
+                        <input type="text" id="mqtt_topic_base" placeholder="homeassistant/pylon">
+                    </div>
+                    <div class="config-group">
+                        <label for="mqtt_discovery">Autodescubrimiento Home Assistant:</label>
+                        <input type="checkbox" id="mqtt_discovery">
+                    </div>
+                    <div class="config-group">
+                        <label for="mqtt_discovery_prefix">Prefijo de autodescubrimiento:</label>
+                        <input type="text" id="mqtt_discovery_prefix" placeholder="homeassistant">
+                    </div>
+                    <div class="config-group">
+                        <label for="mqtt_discovery_celdas">Autodescubrir también las celdas:</label>
+                        <input type="checkbox" id="mqtt_discovery_celdas">
+                    </div>
+
+                    <div class="button-group">
+                        <button id="loadConfigBtn">Cargar</button>
+                        <button id="saveConfigBtn" class="primary">Salvar</button>
+                    </div>
+                    <div id="configStatus"></div>
                 </div>
-
-                <div class="config-group">
-                    <label for="delay_between_batteries">Pausa entre órdenes a la consola (ms):</label>
-                    <input type="number" id="delay_between_batteries" min="100">
-                </div>
-
-                <div class="config-group">
-                    <label for="delay_between_cycle_battery">Revisar configuración y ciclos cada (min):</label>
-                    <input type="number" id="delay_between_cycle_battery" min="1">
-                </div>
-
-                <div class="config-group">
-                    <label for="battery_tcp_ip">IP del interface TCP/Serial:</label>
-                    <input type="text" id="battery_tcp_ip" placeholder="10.0.0.234">
-                </div>
-
-                <div class="config-group">
-                    <label for="battery_tcp_port">Puerto del interface TCP/Serial:</label>
-                    <input type="number" id="battery_tcp_port" min="1" max="65535">
-                </div>
-
-                <div class="config-group">
-                    <label for="mqtt_broker_ip">IP del Broker MQTT:</label>
-                    <input type="text" id="mqtt_broker_ip" placeholder="10.0.0.250">
-                </div>
-
-                <div class="config-group">
-                    <label for="mqtt_broker_port">Puerto MQTT:</label>
-                    <input type="number" id="mqtt_broker_port" min="1" max="65535">
-                </div>
-
-
-                <div class="config-group">
-                    <label for="cycles_interval_hours">Leer ciclos cada (horas):</label>
-                    <input type="number" id="cycles_interval_hours" min="1" max="168">
-                </div>
-
-                <div class="config-group">
-                    <label for="cells_per_cycle">Baterías con detalle de celdas por ciclo:</label>
-                    <input type="number" id="cells_per_cycle" min="1" max="16">
-                </div>
-
-                <div class="config-group">
-                    <label for="mqtt_publish_interval_s">Publicar totales en MQTT cada (s):</label>
-                    <input type="number" id="mqtt_publish_interval_s" min="5" max="600">
-                </div>
-
-                <div class="config-group">
-                    <label for="cell_imbalance_mv">Umbral alarma de desequilibrio de celdas (mV):</label>
-                    <input type="number" id="cell_imbalance_mv" min="10" max="1000">
-                </div>
-
-                <div class="config-group">
-                    <label for="comm_alarm_failures">Fallos seguidos para alarma de comunicación:</label>
-                    <input type="number" id="comm_alarm_failures" min="1" max="20">
-                </div>
-
-                <div class="config-group">
-                    <label for="soc_alarm_threshold">Umbral alarma de SOC (puntos sobre la mediana de las de su tamaño):</label>
-                    <input type="number" id="soc_alarm_threshold" min="0" max="100" step="0.5">
-                </div>
-
-                <div class="config-group">
-                    <label for="mqtt_topic_base">Topic base de los datos:</label>
-                    <input type="text" id="mqtt_topic_base" placeholder="homeassistant/pylon">
-                </div>
-
-                <div class="config-group">
-                    <label for="mqtt_discovery">Autodescubrimiento Home Assistant:</label>
-                    <input type="checkbox" id="mqtt_discovery">
-                </div>
-
-                <div class="config-group">
-                    <label for="mqtt_discovery_prefix">Prefijo de autodescubrimiento:</label>
-                    <input type="text" id="mqtt_discovery_prefix" placeholder="homeassistant">
-                </div>
-
-                <div class="config-group">
-                    <label for="mqtt_discovery_celdas">Autodescubrir también las celdas:</label>
-                    <input type="checkbox" id="mqtt_discovery_celdas">
-                </div>
-
-                <div class="config-group">
-                    <label for="mqtt_user">Usuario MQTT:</label>
-                    <input type="text" id="mqtt_user">
-                </div>
-
-                <div class="config-group">
-                    <label for="mqtt_password">Contraseña MQTT:</label>
-                    <input type="password" id="mqtt_password">
-                </div>
-
-                <div class="button-group">
-                    <button id="loadConfigBtn">Cargar</button>
-                    <button id="saveConfigBtn">Salvar</button>
-                </div>
-
-                <div id="configStatus"></div>
-            </div>
+            </section>
         </div>
-        <!-- Pestaña 5: Usuarios (solo admin) -->
-        <div id="tab5" class="tab-content" style="display: none;">
-            <h2>👥 Usuarios</h2>
-            <h3>Cambiar mi contraseña</h3>
-            <form id="passwordForm" class="config-section">
-                <div class="config-group">
-                    <label for="old_password">Contraseña actual:</label>
-                    <input type="password" id="old_password" autocomplete="current-password" required>
-                </div>
-                <div class="config-group">
-                    <label for="new_password">Contraseña nueva (mín. 4 caracteres):</label>
-                    <input type="password" id="new_password" autocomplete="new-password" required>
-                </div>
-                <div class="config-group">
-                    <label for="new_password2">Repetir contraseña nueva:</label>
-                    <input type="password" id="new_password2" autocomplete="new-password" required>
-                </div>
-                <div class="button-group"><button type="submit">Cambiar contraseña</button></div>
-                <div id="passwordStatus"></div>
-            </form>
 
-            <div class="admin-only" style="display: none;">
-            <table class="data-table">
-                <thead><tr><th>Usuario</th><th>Categoría</th><th>Acciones</th></tr></thead>
-                <tbody id="usersTableBody"></tbody>
-            </table>
-            <h3>Añadir o modificar usuario</h3>
-            <form id="userForm" class="config-section">
-                <div class="config-group">
-                    <label for="user_name">Usuario:</label>
-                    <input type="text" id="user_name" maxlength="32" required>
+        <!-- Pestaña 5: Usuarios -->
+        <div id="tab5" class="tab-content" style="display: none;">
+            <div class="two-col">
+                <section class="card">
+                    <h2>Cambiar mi contraseña</h2>
+                    <form id="passwordForm" class="config-section">
+                        <div class="config-group">
+                            <label for="old_password">Contraseña actual:</label>
+                            <input type="password" id="old_password" autocomplete="current-password" required>
+                        </div>
+                        <div class="config-group">
+                            <label for="new_password">Contraseña nueva (mín. 4 caracteres):</label>
+                            <input type="password" id="new_password" autocomplete="new-password" required>
+                        </div>
+                        <div class="config-group">
+                            <label for="new_password2">Repetir contraseña nueva:</label>
+                            <input type="password" id="new_password2" autocomplete="new-password" required>
+                        </div>
+                        <div class="button-group"><button type="submit">Cambiar contraseña</button></div>
+                        <div id="passwordStatus"></div>
+                    </form>
+                </section>
+
+                <div class="admin-only" style="display: none;">
+                    <section class="card flush">
+                        <div class="card-head"><h2>Usuarios</h2></div>
+                        <table class="data-table users-table">
+                            <thead><tr><th>Usuario</th><th>Categoría</th><th>Acciones</th></tr></thead>
+                            <tbody id="usersTableBody"></tbody>
+                        </table>
+                    </section>
+                    <section class="card">
+                        <h2>Añadir o modificar usuario</h2>
+                        <form id="userForm" class="config-section">
+                            <div class="config-group">
+                                <label for="user_name">Usuario:</label>
+                                <input type="text" id="user_name" maxlength="32" required>
+                            </div>
+                            <div class="config-group">
+                                <label for="user_role">Categoría:</label>
+                                <select id="user_role">
+                                    <option value="user">user (solo ver)</option>
+                                    <option value="admin">admin (todo)</option>
+                                </select>
+                            </div>
+                            <div class="config-group">
+                                <label for="user_password">Contraseña:</label>
+                                <input type="password" id="user_password" autocomplete="new-password">
+                            </div>
+                            <div class="button-group"><button type="submit">Guardar usuario</button></div>
+                            <div id="usersStatus"></div>
+                        </form>
+                    </section>
                 </div>
-                <div class="config-group">
-                    <label for="user_role">Categoría:</label>
-                    <select id="user_role">
-                        <option value="user">user (solo ver)</option>
-                        <option value="admin">admin (todo)</option>
-                    </select>
-                </div>
-                <div class="config-group">
-                    <label for="user_password">Contraseña:</label>
-                    <input type="password" id="user_password" autocomplete="new-password">
-                </div>
-                <div class="button-group"><button type="submit">Guardar usuario</button></div>
-                <div id="usersStatus"></div>
-            </form>
             </div>
         </div>
     </div>

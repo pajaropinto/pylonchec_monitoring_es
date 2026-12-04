@@ -4,29 +4,35 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="light dark">
     <title>Acceso - Monitor Pylontech</title>
     <link rel="stylesheet" href="style.css">
 </head>
 
 <body>
-    <div class="container login-container">
-        <h1>🔋 Monitor Pylontech</h1>
-        <h2>🔐 Acceso</h2>
-        <form id="loginForm" class="config-section login-form" autocomplete="on">
-            <div class="config-group">
-                <label for="username">Usuario:</label>
-                <input type="text" id="username" name="username" autocomplete="username" autofocus required>
-            </div>
-            <div class="config-group">
-                <label for="password">Contraseña:</label>
-                <input type="password" id="password" name="password" autocomplete="current-password" required>
-            </div>
-            <div class="button-group">
+    <main class="login-page">
+        <div class="card login-card">
+            <h1 class="brand">
+                <span class="brand-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="17" height="10" rx="2"/><path d="M22 11v2"/><path d="M11 9l-2 3h3l-2 3"/></svg>
+                </span>
+                Monitor Pylontech
+            </h1>
+            <p class="subtle">Inicia sesión para continuar</p>
+            <form id="loginForm" class="login-form" autocomplete="on">
+                <div class="field">
+                    <label for="username">Usuario</label>
+                    <input type="text" id="username" name="username" autocomplete="username" autofocus required>
+                </div>
+                <div class="field">
+                    <label for="password">Contraseña</label>
+                    <input type="password" id="password" name="password" autocomplete="current-password" required>
+                </div>
                 <button type="submit" id="loginBtn">Entrar</button>
-            </div>
-            <div id="loginStatus" style="margin-top: 10px; color: red;"></div>
-        </form>
-    </div>
+                <div id="loginStatus"></div>
+            </form>
+        </div>
+    </main>
     <script src="login.js"></script>
 </body>
 
