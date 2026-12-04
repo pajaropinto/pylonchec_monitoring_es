@@ -1360,6 +1360,20 @@ bool publish_discovery() {
     ok &= discovery_put("sensor", pre + "celdas_alarma",
                         active ? cell_alarm : json(nullptr));
 
+    // Datos completos de las 15 celdas como atributos (voltaje, corriente,
+    // temperatura, estados, SOC, coulomb y balanceo). Excluir del recorder.
+    json celdas_attr = {{"name", "Celdas"},
+                        {"unique_id", string(NODE) + "_" + pre + "celdas"},
+                        {"state_topic", topic_of("bat" + id)},
+                        {"value_template", "{{ value_json | length }}"},
+                        {"json_attributes_topic", topic_of("bat" + id)},
+                        {"icon", "mdi:table"},
+                        {"has_entity_name", true},
+                        {"expire_after", 300},
+                        {"device", dev}};
+    ok &= discovery_put("sensor", pre + "celdas",
+                        active ? celdas_attr : json(nullptr));
+
     // Opcional: voltaje y temperatura de cada celda
     for (int cn = 0; cn <= 14; ++cn) {
       string cid = (cn < 10 ? "0" : "") + to_string(cn);

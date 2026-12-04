@@ -1,4 +1,4 @@
-# Monitor Pylontech (ES) — versión 3.5
+# Monitor Pylontech (ES) — versión 3.6
 
 Monitorización de **baterías de litio de baja tensión Pylontech** (US2000/US3000/US5000 y similares) a través de su **puerto de consola**, con publicación en **MQTT**, **autodescubrimiento de Home Assistant** y una **web propia con control de usuarios**. Todo en un único contenedor Docker pequeño (Alpine + C++, ~35 MB), para **x86-64 y ARM64** (Raspberry Pi), sin dependencias externas salvo el broker MQTT y el conversor de las baterías.
 
@@ -103,7 +103,7 @@ Con `BASE` = `mqtt_topic_base`:
 Con `mqtt_discovery` activo se publican (con retención) las entidades:
 
 - Dispositivo **Pylontech Sistema**: voltaje, corriente, temperatura, SOC, capacidad, ciclos, estado y alarmas (voltaje, corriente, temperatura y general).
-- Un dispositivo **Pylontech Batería NN** por batería: los mismos valores, sus tres alarmas y "Celdas en alarma" (el detalle va en los atributos).
+- Un dispositivo **Pylontech Batería NN** por batería: los mismos valores, sus alarmas, "Celdas en alarma" (el detalle va en los atributos) y **"Celdas"**, cuyos atributos contienen los datos completos de las 15 celdas (voltaje, corriente, temperatura, estados, SOC, coulomb y balanceo). Conviene excluir esos sensores del recorder (se actualizan cada ciclo).
 - Opcional (`mqtt_discovery_celdas`): voltaje y temperatura de cada celda.
 
 Se vuelve a publicar al arrancar y al cambiar el prefijo, el topic base, el número de baterías o la opción de celdas. Si bajas el número de baterías, las entidades que sobran se eliminan solas.
