@@ -1,5 +1,4 @@
 Librerías incluidas en el proyecto (no se descargan al compilar):
   json.hpp     nlohmann/json 3.11.3   (MIT)  https://github.com/nlohmann/json
   mongoose.c/h Cesanta Mongoose 7.24  (GPLv2 o licencia comercial)  https://github.com/cesanta/mongoose
-  ../www/mqtt.min.js  MQTT.js 4.3.2   (MIT)  https://github.com/mqttjs/MQTT.js
 Para actualizarlas, sustituye el fichero, recompila y prueba antes de cambiar la versión de la aplicación.

@@ -12,6 +12,7 @@ function openTab(evt, tabName) {
 
     document.getElementById(tabName).style.display = "block";
     evt.currentTarget.className += " active";
+    if (typeof pollData === 'function' && (tabName === 'tab1' || tabName === 'tab2')) pollData();
 }
 
 // === CONFIGURACIÓN DEL SISTEMA ===
@@ -29,7 +30,6 @@ document.addEventListener('DOMContentLoaded', () => {
             'battery_tcp_port',
             'mqtt_broker_ip',
             'mqtt_broker_port',
-            'mqtt_broker_ws_port',
             'mqtt_topic_base',
             'mqtt_discovery',
             'mqtt_discovery_prefix',
@@ -85,8 +85,7 @@ document.addEventListener('DOMContentLoaded', () => {
                             'delay_between_batteries',
                             'delay_between_cycle_battery',
                             'battery_tcp_port',
-                            'mqtt_broker_port',
-                            'mqtt_broker_ws_port'
+                            'mqtt_broker_port'
                         ].includes(field)) {
                             value = parseInt(value, 10);
                             if (isNaN(value)) {
@@ -208,9 +207,8 @@ function updateBatteriesDisplay() {
     const tab2 = document.getElementById('tab2');
     if (!tab2 || tab2.style.display !== 'block') return;
 
-    // Obtener configuración para saber cuántas baterías esperar
-    fetch('/api/public-config')
-        .then(response => response.json())
+    // Número de baterías que esperar (viene con los datos en vivo)
+    Promise.resolve({ num_batteries: liveNumBatteries })
         .then(config => {
             const numBatteries = config.num_batteries || 15;
             let html = '';
@@ -294,120 +292,55 @@ function updateMqttStatus(status, message) {
     }
 }
 
-function connectMqtt() {
-    fetch('/api/public-config')
-        .then(response => response.json())
-        .then(config => {
-            const wsPort = config.mqtt_broker_ws_port || 9001;
-            const brokerIp = config.mqtt_broker_ip || '10.0.0.250';
-            const MQTT_BROKER = `ws://${brokerIp}:${wsPort}`;
+// === DATOS EN VIVO ===
+// La web pide los datos a la propia aplicación (GET /api/data) cada pocos
+// segundos mientras se ven Totales o Baterías. No usa el broker MQTT.
+let liveNumBatteries = 15;
+let pollTimer = null;
+let pollBusy = false;
+const POLL_MS = 3000;
 
-            const BASE = config.mqtt_topic_base || 'homeassistant/pylon';
-            const SYSTEM_TOPIC = BASE + '/total_system';
-            const BATTERY_TOPIC = BASE + '/total_battery';
-
-            // Suscribirse a topics de baterías individuales
-            const batteryTopics = [];
-            const numBatteries = config.num_batteries || 15;
-            for (let i = 1; i <= numBatteries; i++) {
-                const batId = i < 10 ? `0${i}` : `${i}`;
-                batteryTopics.push(`${BASE}/bat${batId}`);
-                batteryTopics.push(`${BASE}/bat${batId}/alarmas`);
-            }
-
-            mqttClient = mqtt.connect(MQTT_BROKER);
-
-            mqttClient.on('connect', () => {
-                console.log('MQTT conectado');
-                updateMqttStatus('connected', '✅ Conectado al broker MQTT');
-                mqttClient.subscribe([SYSTEM_TOPIC, BATTERY_TOPIC, ...batteryTopics]);
-            });
-
-            mqttClient.on('message', (topic, message) => {
-                try {
-                    const data = JSON.parse(message.toString());
-
-                    if (topic === SYSTEM_TOPIC) {
-                        updateSystemTable(data);
-                    } else if (topic === BATTERY_TOPIC) {
-                        updateBatteryTable(data);
-                    } else if (topic.startsWith(BASE + '/bat')) {
-                        // Topics: BASE/batNN (celdas) y BASE/batNN/alarmas (celdas en alarma)
-                        const parts = topic.substring(BASE.length + 1).split('/');
-                        const batId = parts[0]; // "bat01", "bat02", ...
-                        if (parts[1] === 'alarmas') {
-                            batteryCellAlarms[batId] = data;
-                        } else {
-                            batteryRawData[batId] = data;
-                        }
-
-                        // Actualizar vista si estamos en la pestaña 2
-                        const tab2 = document.getElementById('tab2');
-                        if (tab2 && tab2.style.display === 'block') {
-                            setTimeout(updateBatteriesDisplay, 50);
-                        }
-                    }
-                } catch (e) {
-                    console.error('Error al parsear mensaje MQTT:', e);
-                }
-            });
-
-            mqttClient.on('error', (error) => {
-                console.error('Error MQTT:', error);
-                updateMqttStatus('disconnected', '❌ Error de conexión MQTT');
-            });
-
-            mqttClient.on('close', () => {
-                console.log('Conexión MQTT cerrada');
-                updateMqttStatus('disconnected', '⚠️ Desconectado del broker MQTT');
-                setTimeout(connectMqtt, 5000);
-            });
-
-            mqttClient.on('reconnect', () => {
-                console.log('Reconectando a MQTT...');
-                updateMqttStatus('connecting', '🔄 Reconectando al broker MQTT...');
-            });
-        })
-        .catch(error => {
-            console.error('Error al cargar configuración para MQTT:', error);
-            updateMqttStatus('disconnected', '❌ No se pudo obtener configuración MQTT');
-        });
+function tabVisible(id) {
+    const el = document.getElementById(id);
+    return !!el && el.style.display === 'block';
 }
 
-// Observador mejorado
-let mqttInitialized = false;
-let lastTabCheck = 0;
+async function pollData() {
+    if (pollBusy || document.hidden) return;
+    if (!tabVisible('tab1') && !tabVisible('tab2')) return;
+    pollBusy = true;
+    try {
+        const response = await fetch('/api/data');
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        const d = await response.json();
+        liveNumBatteries = d.num_batteries || liveNumBatteries;
 
-const observer = new MutationObserver(() => {
-    const now = Date.now();
-    // Limitar a una vez por segundo para evitar sobrecarga
-    if (now - lastTabCheck < 1000) return;
-    lastTabCheck = now;
+        if (d.system) updateSystemTable(d.system);
+        if (d.batteries) updateBatteryTable(d.batteries);
+        Object.assign(batteryRawData, d.raw || {});
+        Object.keys(batteryCellAlarms).forEach(k => delete batteryCellAlarms[k]);
+        Object.assign(batteryCellAlarms, d.cell_alarms || {});
+        if (tabVisible('tab2')) updateBatteriesDisplay();
 
-    const tab1 = document.getElementById('tab1');
-    const tab2 = document.getElementById('tab2');
-
-    // Iniciar MQTT si estamos en Totales o Baterías
-    if ((tab1 && tab1.style.display === 'block') || (tab2 && tab2.style.display === 'block')) {
-        if (!mqttInitialized) {
-            mqttInitialized = true;
-            connectMqtt();
+        const age = d.updated ? (d.now - d.updated) : null;
+        if (age === null) {
+            updateMqttStatus('connecting', '⏳ Esperando la primera lectura de las baterías...');
+        } else if (age > 120) {
+            updateMqttStatus('disconnected', `⚠️ Sin datos nuevos desde hace ${age} s (revisa el conversor de las baterías)`);
+        } else {
+            updateMqttStatus('connected', `✅ Datos recibidos (hace ${age} s)`);
         }
+    } catch (e) {
+        updateMqttStatus('disconnected', '❌ Sin conexión con la aplicación');
+    } finally {
+        pollBusy = false;
     }
+}
 
-    // Actualizar vista de baterías si estamos en la pestaña 2
-    if (tab2 && tab2.style.display === 'block') {
-        // Mostrar mensaje inicial
-        const container = document.getElementById('batteriesContainer');
-        if (container && container.innerHTML.includes('Conectando')) {
-            container.innerHTML = '<p>Cargando datos de baterías...</p>';
-        }
-        // Actualizar con datos reales
-        setTimeout(updateBatteriesDisplay, 100);
-    }
-});
+function startPolling() {
+    if (pollTimer) return;
+    pollTimer = setInterval(pollData, POLL_MS);
+    pollData();
+}
 
-observer.observe(document.body, {
-    childList: true,
-    subtree: true
-});
+document.addEventListener('DOMContentLoaded', startPolling);

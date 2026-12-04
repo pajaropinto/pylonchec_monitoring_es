@@ -4,6 +4,7 @@
 #include <arpa/inet.h>
 #include <chrono>
 #include <algorithm>
+#include <mutex>
 #include <cerrno>
 #include <cmath>
 #include <cstring>
@@ -50,7 +51,6 @@ struct AppConfig {
   int battery_tcp_port = 10034;
   string mqtt_broker_ip = "10.0.0.250";
   int mqtt_broker_port = 1883;
-  int mqtt_broker_ws_port = 9001;
   string mqtt_topic_base = "homeassistant/pylon";
   bool mqtt_discovery = true;
   string mqtt_discovery_prefix = "homeassistant";
@@ -85,7 +85,6 @@ void load_config(bool verbose = true) {
                           {"battery_tcp_port", 10034},
                           {"mqtt_broker_ip", "10.0.0.250"},
                           {"mqtt_broker_port", 1883},
-                          {"mqtt_broker_ws_port", 9001},
                           {"mqtt_topic_base", "homeassistant/pylon"},
                           {"mqtt_discovery", true},
                           {"mqtt_discovery_prefix", "homeassistant"},
@@ -110,7 +109,6 @@ void load_config(bool verbose = true) {
     g_config.battery_tcp_port = j.value("battery_tcp_port", 10034);
     g_config.mqtt_broker_ip = j.value("mqtt_broker_ip", "10.0.0.250");
     g_config.mqtt_broker_port = j.value("mqtt_broker_port", 1883);
-    g_config.mqtt_broker_ws_port = j.value("mqtt_broker_ws_port", 9001);
     g_config.mqtt_topic_base = j.value("mqtt_topic_base", "homeassistant/pylon");
     if (!valid_topic(g_config.mqtt_topic_base)) {
       log_message("⚠️ mqtt_topic_base no válido; se usa homeassistant/pylon");
@@ -139,6 +137,33 @@ void load_config(bool verbose = true) {
   }
 }
 
+// === DATOS EN VIVO PARA LA WEB ===
+// La web recibe los datos directamente de la aplicación (GET /api/data); no
+// necesita conectarse al broker MQTT.
+static std::mutex g_live_mx;
+static json g_live = {{"system", nullptr},
+                      {"batteries", nullptr},
+                      {"raw", json::object()},
+                      {"cell_alarms", json::object()},
+                      {"updated", 0}};
+static void live_set(const string &key, const json &value) {
+  std::lock_guard<std::mutex> lk(g_live_mx);
+  g_live[key] = value;
+  g_live["updated"] = (long long)time(nullptr);
+}
+static void live_set_bat(const string &key, const string &bat, const json &value) {
+  std::lock_guard<std::mutex> lk(g_live_mx);
+  g_live[key][bat] = value;
+  g_live["updated"] = (long long)time(nullptr);
+}
+static json live_get(int num_batteries) {
+  std::lock_guard<std::mutex> lk(g_live_mx);
+  json j = g_live;
+  j["num_batteries"] = num_batteries;
+  j["now"] = (long long)time(nullptr);
+  return j;
+}
+
 // El hilo web lee siempre el fichero (g_config lo modifica el hilo principal)
 static json read_config_file() {
   try {
@@ -165,7 +190,7 @@ static string validate_config(const json &j) {
   struct { const char *k; int lo, hi; } nums[] = {
       {"num_batteries", 1, 16},        {"delay_between_batteries", 100, 60000},
       {"delay_between_cycle_battery", 1, 1440}, {"battery_tcp_port", 1, 65535},
-      {"mqtt_broker_port", 1, 65535},  {"mqtt_broker_ws_port", 1, 65535}};
+      {"mqtt_broker_port", 1, 65535}};
   for (auto &n : nums) {
     string e = num_in(n.k, n.lo, n.hi);
     if (!e.empty()) return e;
@@ -295,14 +320,9 @@ static void fn(struct mg_connection *c, int ev, void *ev_data) {
                                            auth::default_admin_password()}});
       return;
     }
-    // Datos que necesita la web para cualquier usuario (sin contraseña)
-    if (uri == "/api/public-config" && method == "GET") {
-      json cfg = read_config_file();
-      reply_json(c, 200,
-                 {{"num_batteries", cfg.value("num_batteries", 15)},
-                  {"mqtt_broker_ip", cfg.value("mqtt_broker_ip", "")},
-                  {"mqtt_broker_ws_port", cfg.value("mqtt_broker_ws_port", 9001)},
-                  {"mqtt_topic_base", cfg.value("mqtt_topic_base", "homeassistant/pylon")}});
+    // Datos en vivo para la web (cualquier usuario con sesión)
+    if (uri == "/api/data" && method == "GET") {
+      reply_json(c, 200, live_get(read_config_file().value("num_batteries", 15)));
       return;
     }
     if (uri == "/api/password" && method == "POST") {
@@ -370,8 +390,7 @@ static void fn(struct mg_connection *c, int ev, void *ev_data) {
           j.erase("mqtt_password");
           j["mqtt_password_set"] = pw_set;
           // Valores por defecto de los campos que falten en un fichero antiguo
-          json defaults = {{"mqtt_broker_ws_port", 9001},
-                           {"mqtt_topic_base", "homeassistant/pylon"},
+          json defaults = {{"mqtt_topic_base", "homeassistant/pylon"},
                            {"mqtt_discovery", true},
                            {"mqtt_discovery_prefix", "homeassistant"},
                            {"mqtt_discovery_celdas", false}};
@@ -849,6 +868,10 @@ void publish_raw_battery(int battery_index) {
   }
 
   string bat_id = bat_id_str(bat.id);
+  live_set_bat("raw", "bat" + bat_id, celdas);
+  live_set_bat("cell_alarms", "bat" + bat_id,
+               json{{"num_celdas", (int)cells_in_alarm.size()},
+                    {"celdas", cells_in_alarm}});
   string topic = topic_of("bat" + bat_id);
   bool result = mqtt_publish(topic, celdas.dump());
   if (result) {
@@ -925,6 +948,7 @@ void publish_total_battery() {
                       {"cycle", bat.cycle_count}};
   }
 
+  live_set("batteries", total_msg);
   string topic = topic_of("total_battery");
   bool result = mqtt_publish(topic, total_msg.dump());
   if (result) {
@@ -1009,6 +1033,7 @@ void publish_total_system() {
                        {"coulomb", sys_coulomb_rounded},
                        {"cycle", sys_cycle_max}};
 
+  live_set("system", total_system);
   string topic = topic_of("total_system");
   bool result = mqtt_publish(topic, total_system.dump());
   if (result) {
@@ -1190,6 +1215,7 @@ int main() {
   log_message("🔋 Iniciando monitor de baterías Pylontech v" APP_VERSION "...");
 
   // === INICIAR SERVIDOR WEB ===
+  mg_log_set(MG_LL_ERROR); // sin el registro de depuración de Mongoose
   struct mg_mgr mgr;
   mg_mgr_init(&mgr);
   mg_http_listen(&mgr, "http://0.0.0.0:61616", fn, NULL);

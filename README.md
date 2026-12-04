@@ -1,4 +1,4 @@
-# Monitor Pylontech (ES) — versión 3.1
+# Monitor Pylontech (ES) — versión 3.2
 
 Monitorización de **baterías de litio de baja tensión Pylontech** (US2000/US3000/US5000 y similares) a través de su **puerto de consola**, con publicación en **MQTT**, **autodescubrimiento de Home Assistant** y una **web propia con control de usuarios**. Todo en un único contenedor Docker pequeño (Alpine + C++, ~35 MB), para **x86-64 y ARM64** (Raspberry Pi), sin dependencias externas salvo el broker MQTT y el conversor de las baterías.
 
@@ -7,18 +7,18 @@ Monitorización de **baterías de litio de baja tensión Pylontech** (US2000/US3
 1. **Lee** las baterías por la consola, a través de un conversor TCP/serie, con comandos de solo lectura: `stat N` (ciclos de carga) y `bat N` (tabla de 15 celdas: tensión, corriente, temperatura, estados, SOC, coulomb y balanceo). Interroga solo el número de baterías configurado (1–16).
 2. **Calcula** por batería y para todo el sistema: tensión, corriente y temperatura medias, SOC, capacidad, ciclos, estado (Cargando / Descargando / Inactiva) y **alarmas** de voltaje, corriente y temperatura.
 3. **Publica** todo en MQTT (topic base configurable) y **crea automáticamente las entidades en Home Assistant**.
-4. **Muestra** los datos en una web (puerto 61616) con acceso por usuario y contraseña.
+4. **Muestra** los datos en una web (puerto 61616) con acceso por usuario y contraseña. La web recibe los datos directamente de la aplicación (no se conecta al broker MQTT).
 
 ```
 Baterías ── consola RS232 ── conversor TCP/serie ──► Monitor Pylontech ──► Broker MQTT ──► Home Assistant
                                                            │                    │
-                                                           └── Web :61616 ◄─────┘ (WebSocket)
+                                                           └── Web :61616 (datos en directo, sin pasar por MQTT)
 ```
 
 ## Requisitos
 
 - Baterías Pylontech con puerto de consola accesible y un **conversor TCP/serie** (modo servidor TCP, con los parámetros serie de la consola de tu modelo) en la red.
-- Un **broker MQTT** (p. ej. Mosquitto) accesible desde el contenedor. Para ver datos en directo en la web, el broker debe tener activado el listener **WebSocket** (por defecto 9001).
+- Un **broker MQTT** (p. ej. Mosquitto) accesible desde el contenedor (la web no lo necesita).
 - Docker.
 
 ## Instalación con Docker
@@ -52,7 +52,7 @@ Abre `http://[servidor]:61616`. Usuario y contraseña iniciales: **`admin` / `ad
 - El usuario `admin` por defecto se puede eliminar, siempre que quede otro administrador.
 - Tras 5 intentos fallidos con un usuario, ese usuario queda bloqueado 30 segundos. La sesión dura 8 horas.
 - Si pierdes el acceso: para el contenedor, borra `config/users.json` y arranca; vuelve `admin` / `admin`.
-- La web va por HTTP sin cifrar (pensada para red local). El login protege la aplicación, no el broker MQTT.
+- La web va por HTTP sin cifrar (pensada para red local). La contraseña MQTT nunca llega al navegador.
 
 ## Configuración (`config/app_config.json`)
 
@@ -63,7 +63,6 @@ Abre `http://[servidor]:61616`. Usuario y contraseña iniciales: **`admin` / `ad
 | `delay_between_batteries` | 2000 | Pausa entre baterías (ms, mínimo 100) |
 | `delay_between_cycle_battery` | 5 | Minutos que se repite la lectura `bat` antes de volver a leer los ciclos |
 | `mqtt_broker_ip` / `mqtt_broker_port` | — / 1883 | Broker MQTT |
-| `mqtt_broker_ws_port` | 9001 | Puerto WebSocket del broker (lo usa la web) |
 | `mqtt_user` / `mqtt_password` | vacío | Credenciales MQTT (vacío = sin autenticación) |
 | `mqtt_topic_base` | `homeassistant/pylon` | Topic base de todos los datos |
 | `mqtt_discovery` | `true` | Publicar autodescubrimiento de Home Assistant |

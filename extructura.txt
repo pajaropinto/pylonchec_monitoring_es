@@ -18,12 +18,11 @@ pylontech_v2.2_es/
 │   └── LIBRERIAS.txt       ← versiones y licencias de las librerías incluidas
 ├── www/
 │   ├── index.html          ← web: Totales, Baterías, Configuración y Usuarios
-│   ├── script.js           ← lógica de Totales/Baterías/Configuración (MQTT por WebSocket)
+│   ├── script.js           ← lógica de Totales/Baterías/Configuración (datos de /api/data cada 3 s)
 │   ├── users.js            ← pestaña Usuarios (cambio de contraseña y gestión)
 │   ├── auth.js             ← control de sesión (redirige al acceso si caduca)
 │   ├── login.html / login.js ← pantalla de acceso
-│   ├── style.css
-│   └── mqtt.min.js         ← cliente MQTT (mqtt.js 4.3.2), servido en local
+│   └── style.css
 ├── config/
 │   ├── app_config.json     ← configuración (se crea con valores por defecto si falta)
 │   └── users.json          ← usuarios (se crea solo: admin/admin; no se sube a la imagen)
