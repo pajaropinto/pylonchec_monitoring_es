@@ -4,10 +4,11 @@ body {
     background-color: #f5f5f5;
     margin: 0;
     padding: 20px;
+    font-size: 16px;
 }
 
 .container {
-    max-width: 1460px;
+    max-width: 1760px;
     margin: 0 auto;
     background: white;
     padding: 20px;
@@ -39,7 +40,7 @@ h2 {
     border: none;
     background-color: #e0e0e0;
     cursor: pointer;
-    font-size: 16px;
+    font-size: 17px;
     border-radius: 4px 4px 0 0;
     margin: 0 5px;
 }
@@ -60,7 +61,7 @@ h2 {
     margin: 10px 0 20px 0;
     border-radius: 4px;
     font-weight: bold;
-    font-size: 12px;
+    font-size: 14px;
 }
 
 .status-connected {
@@ -82,13 +83,13 @@ h2 {
     width: 100%;
     border-collapse: collapse;
     margin: 20px 0;
-    font-size: 13px;
+    font-size: 15px;
 }
 
 .data-table th,
 .data-table td {
     border: 1px solid #ddd;
-    padding: 8px;
+    padding: 7px 5px;
     text-align: center;
 }
 
@@ -103,7 +104,7 @@ h2 {
 
 /* === PESTAÑA 3: CONFIGURACIÓN === */
 .config-section {
-    max-width: 600px;
+    max-width: 760px;
     margin: 0 auto;
     padding: 20px 0;
 }
@@ -116,11 +117,11 @@ h2 {
 }
 
 .config-group label {
-    flex: 0 0 220px;
+    flex: 0 0 440px;
     font-weight: bold;
     color: #555;
     text-align: left;
-    font-size: 14px;
+    font-size: 16px;
 }
 
 .config-group input {
@@ -130,7 +131,7 @@ h2 {
     border: 1px solid #ccc;
     border-radius: 4px;
     box-sizing: border-box;
-    font-size: 14px;
+    font-size: 16px;
     text-align: right;
 }
 
@@ -146,7 +147,7 @@ h2 {
     border: none;
     border-radius: 4px;
     cursor: pointer;
-    font-size: 14px;
+    font-size: 16px;
     font-weight: bold;
 }
 
@@ -169,7 +170,7 @@ h2 {
     font-weight: bold;
     min-height: 20px;
     margin-top: 15px;
-    font-size: 14px;
+    font-size: 16px;
 }
 
 /* Tablas de baterías individuales */
@@ -178,7 +179,7 @@ h2 {
 }
 
 .battery-detail-table {
-    font-size: 12px;
+    font-size: 14px;
 }
 
 .battery-detail-table th,
@@ -191,5 +192,37 @@ h2 {
     padding: 6px 10px;
     border: 1px solid #ccc;
     border-radius: 4px;
-    font-size: 14px;
+    font-size: 16px;
+}
+
+/* Pantalla de acceso: etiqueta a la izquierda y casilla ocupando el resto,
+   siempre dentro del recuadro */
+.login-container {
+    max-width: 440px;
+}
+
+.login-form {
+    max-width: none;
+    padding: 10px 0;
+}
+
+.login-form .config-group {
+    gap: 12px;
+}
+
+.login-form .config-group label {
+    flex: 0 0 115px;
+}
+
+.login-form .config-group input {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: none;
+    text-align: left;
+    padding: 8px 10px;
+}
+
+/* Botones sueltos (Salir, Editar, Eliminar...) con letra legible */
+button {
+    font-size: 15px;
 }

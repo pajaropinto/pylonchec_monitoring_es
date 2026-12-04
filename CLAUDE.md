@@ -54,7 +54,7 @@ Cuando un dato técnico (límites, tensiones, comandos, compatibilidades, firmwa
 
 ## Versión
 
-- **Versión actual: 3.9** (arrancamos en 3.1 el 2026-12-04). **Publicada en Docker Hub (3.9 y latest) y desplegada en server01 con Redeploy en Dockhand el 2026-12-04.** Se define solo en `src/version.hpp` (`APP_VERSION`); se muestra en la web (junto al título), en el log de arranque y en las etiquetas de la imagen (`INSTRUCIONES.txt` la lee de ahí).
+- **Versión actual: 4.0** (arrancamos en 3.1 el 2026-12-04; la 4.0 la fijó Fernan). **Solo en el código** (la desplegada en server01 es la 3.9). Se define solo en `src/version.hpp` (`APP_VERSION`); se muestra en la web (junto al título), en el log de arranque y en las etiquetas de la imagen (`INSTRUCIONES.txt` la lee de ahí).
 - **Regla de trabajo**: al terminar cada conjunto de modificaciones, subir el número (3.1 → 3.2 …) en `src/version.hpp`, anotarlo en el registro de cambios de este fichero y en el título del README. Si el cambio es grande (nueva función importante) subir el primer número; preguntar a Fernan si hay duda.
 
 ## Imagen Docker
@@ -173,3 +173,4 @@ Para que el trabajo continúe entre sesiones:
 - 2026-12-04: 3.8 subida y desplegada (Dockhand). En real: 15 baterías, sin avisos; los módulos 6, 8 y 11–15 dan `SOH : 0` en `stat` (su firmware no lo calcula) → **versión 3.9** (solo en el código): SOH 0 se trata como "sin dato". La batería 11 tiene 1736 eventos de protección (el resto 29–35).
 - 2026-12-04: tablas de HA (Equipos › BATERIAS) ampliadas con SOH, desequilibrio, capacidad real y alarmas de desequilibrio y BMS (ver changelog de HA). Observado: baterías 11 y 12 van 11–16 puntos de SOC por debajo de las 13–15 (mismo tamaño).
 - 2026-12-04: 3.9 subida y desplegada (Dockhand); los módulos sin SOH salen como "-" / desconocido.
+- 2026-12-04: **versión 4.0** (solo en el código, número fijado por Fernan): pantalla de acceso arreglada (las casillas se salían del recuadro) y letra más grande en toda la web (tablas 15 px, celdas 14 px, formularios 16 px); contenedor hasta 1760 px para que las tablas quepan. Probada en local con simuladores a 1520 px y 420 px. Copia previa: `../pylontech_v2.2_es_backup_20261204_antes-4.0/`.

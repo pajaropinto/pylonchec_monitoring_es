@@ -1,4 +1,4 @@
-# Monitor Pylontech (ES) — versión 3.6
+# Monitor Pylontech (ES) — versión 4.0
 
 Monitorización de **baterías de litio de baja tensión Pylontech** (US2000/US3000/US5000 y similares) a través de su **puerto de consola**, con publicación en **MQTT**, **autodescubrimiento de Home Assistant** y una **web propia con control de usuarios**. Incluye `/api/health` (sin sesión; lo usa el HEALTHCHECK de Docker y da 503 si el ciclo de lectura se para). Todo en un único contenedor Docker pequeño (Alpine + C++, ~35 MB), para **x86-64 y ARM64** (Raspberry Pi), sin dependencias externas salvo el broker MQTT y el conversor de las baterías.
 
