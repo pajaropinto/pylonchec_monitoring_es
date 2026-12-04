@@ -1,11 +1,12 @@
-# Monitor Pylontech (ES) — versión 3.3
+# Monitor Pylontech (ES) — versión 3.4
 
 Monitorización de **baterías de litio de baja tensión Pylontech** (US2000/US3000/US5000 y similares) a través de su **puerto de consola**, con publicación en **MQTT**, **autodescubrimiento de Home Assistant** y una **web propia con control de usuarios**. Todo en un único contenedor Docker pequeño (Alpine + C++, ~35 MB), para **x86-64 y ARM64** (Raspberry Pi), sin dependencias externas salvo el broker MQTT y el conversor de las baterías.
 
 ## Qué hace
 
 1. **Lee** las baterías por la consola, a través de un conversor TCP/serie, con comandos de solo lectura: `stat N` (ciclos de carga) y `bat N` (tabla de 15 celdas: tensión, corriente, temperatura, estados, SOC, coulomb y balanceo). Interroga solo el número de baterías configurado (1–16).
-   - **Ciclos:** se leen al arrancar y después cada 12 horas (`cycles_interval_hours`). Una lectura solo se acepta si es numérica y se repite igual en dos consultas seguidas (las comunicaciones son frágiles). Mientras alguna batería no tenga un valor verificado, se vuelve a preguntar solo por esas y no se continúa con el resto de lecturas. Con todos verificados se publican en MQTT, también el valor más alto, y se muestran en la web.
+   - **Ciclos:** se leen al arrancar y después cada 12 horas (`cycles_interval_hours`). Una lectura solo se acepta si es numérica y se repite igual en dos consultas seguidas (las comunicaciones son frágiles). Si alguna batería no consigue verificarse **no se bloquea nada**: se sigue con el resto y se reintenta en cada ciclo, manteniendo su último valor verificado. Los valores verificados y el máximo se publican en MQTT y se muestran en la web, indicando qué baterías faltan.
+   - **Baterías que no responden:** una lectura `bat` solo vale si llega la tabla completa de 15 celdas. Tras `comm_alarm_failures` fallos seguidos (3 por defecto) la batería se da por sin comunicación: sale de los cálculos y salta la alarma de comunicación. Los valores medios del sistema se recalculan con las baterías que sí responden (la corriente y la capacidad son la suma de ellas). Las alarmas se evalúan sobre el total: basta una batería con alarma para que salte la del sistema.
 2. **Calcula** por batería y para todo el sistema: tensión, corriente y temperatura medias, SOC, capacidad, ciclos, estado (Cargando / Descargando / Inactiva) y **alarmas** de voltaje, corriente y temperatura.
 3. **Publica** todo en MQTT (topic base configurable) y **crea automáticamente las entidades en Home Assistant**.
 4. **Muestra** los datos en una web (puerto 61616) con acceso por usuario y contraseña. La web recibe los datos directamente de la aplicación (no se conecta al broker MQTT).
@@ -64,6 +65,7 @@ Abre `http://[servidor]:61616`. Usuario y contraseña iniciales: **`admin` / `ad
 | `delay_between_batteries` | 2000 | Pausa entre baterías (ms, mínimo 100) |
 | `delay_between_cycle_battery` | 5 | Minutos que se repite la lectura `bat` antes de volver a leer los ciclos |
 | `cycles_interval_hours` | 12 | Cada cuántas horas se leen y verifican los ciclos (1–168) |
+| `comm_alarm_failures` | 3 | Lecturas fallidas seguidas para dar una batería por sin comunicación (1–20) |
 | `soc_alarm_threshold` | 5 | Alarma de SOC: puntos de % de diferencia entre el SOC de una batería y la mediana de todas (0–100) |
 | `mqtt_broker_ip` / `mqtt_broker_port` | — / 1883 | Broker MQTT |
 | `mqtt_user` / `mqtt_password` | vacío | Credenciales MQTT (vacío = sin autenticación) |
@@ -89,8 +91,8 @@ Con `BASE` = `mqtt_topic_base`:
 ### Alarmas
 
 - Una celda está en alarma de un tipo (voltaje, corriente o temperatura) si su estado no es `Normal`.
-- **Sistema** (`total_system`): `alarma_voltage`, `alarma_corriente`, `alarma_temperatura`, `alarma_soc` y `alarma_general` (que también tiene en cuenta la de SOC). Valen `OK` si ninguna batería tiene alarma de ese tipo y `ALARMA` si alguna la tiene.
-- **Batería** (`total_battery`): `alarma_voltage`, `alarma_corriente`, `alarma_temperatura` y `alarma_soc` de cada batería (`OK` / `ALARMA`), y `desviacion_soc` (puntos de SOC respecto a la mediana; en el sistema, `desviacion_soc_max`).
+- **Sistema** (`total_system`): `alarma_voltage`, `alarma_corriente`, `alarma_temperatura`, `alarma_soc`, `alarma_comunicacion` y `alarma_general` (que reúne todas). Además `baterias_activas` y `baterias_sin_comunicacion`. Valen `OK` si ninguna batería tiene alarma de ese tipo y `ALARMA` si alguna la tiene.
+- **Batería** (`total_battery`): `alarma_voltage`, `alarma_corriente`, `alarma_temperatura`, `alarma_soc` y `alarma_comunicacion` de cada batería (`OK` / `ALARMA`; `null` las de datos si no comunica, con estado "Sin comunicación"), y `desviacion_soc` (puntos de SOC respecto a la mediana; en el sistema, `desviacion_soc_max`).
 - **SOC:** una batería está en alarma si su SOC (media de sus celdas) se desvía de la **mediana** de todas las baterías más que `soc_alarm_threshold`. La mediana no se deja arrastrar por una batería desviada (con 2 baterías coincide con la media).
 - **Celda** (`BASE/batNN/alarmas`): solo se publica si hay alguna; indica las celdas y los parámetros en alarma con su estado y valor, p. ej.
   `{"num_celdas":1,"celdas":{"3":{"voltage":{"estado":"High","valor":3.62}}}}`.

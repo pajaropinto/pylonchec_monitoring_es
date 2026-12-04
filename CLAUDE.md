@@ -54,7 +54,7 @@ Cuando un dato técnico (límites, tensiones, comandos, compatibilidades, firmwa
 
 ## Versión
 
-- **Versión actual: 3.3** (arrancamos en 3.1 el 2026-12-04). **Publicada en Docker Hub (3.3 y latest) y desplegada en server01 el 2026-12-04.** Se define solo en `src/version.hpp` (`APP_VERSION`); se muestra en la web (junto al título), en el log de arranque y en las etiquetas de la imagen (`INSTRUCIONES.txt` la lee de ahí).
+- **Versión actual: 3.4** en el código (arrancamos en 3.1 el 2026-12-04). **Publicada y desplegada en server01: la 3.3** (la 3.4 solo en el código, sin construir/subir). Se define solo en `src/version.hpp` (`APP_VERSION`); se muestra en la web (junto al título), en el log de arranque y en las etiquetas de la imagen (`INSTRUCIONES.txt` la lee de ahí).
 - **Regla de trabajo**: al terminar cada conjunto de modificaciones, subir el número (3.1 → 3.2 …) en `src/version.hpp`, anotarlo en el registro de cambios de este fichero y en el título del README. Si el cambio es grande (nueva función importante) subir el primer número; preguntar a Fernan si hay duda.
 
 ## Imagen Docker
@@ -71,9 +71,16 @@ Cuando un dato técnico (límites, tensiones, comandos, compatibilidades, firmwa
 - Redeploy: en Dockhand > Stacks > icono Redeploy del stack (con "Pull images", el compose lleva `pull_policy: always`) — se hizo para pasar a la 3.2.
 - **2026-12-04: desplegada la 3.1** (luego la 3.2) (imagen `pajaropinto/pylontech_monitor_es:latest`, IP 172.100.0.85, puerto 61616). Arrancó con configuración por defecto (sin usuario/contraseña MQTT); el broker (10.0.0.250:1883) no admite conexiones anónimas.
 
+## Comunicación y ciclos no bloqueantes (3.4)
+
+- Una lectura `bat` solo es válida con la tabla completa de **15 celdas**. Tras `comm_alarm_failures` (3) fallos seguidos la batería se da por sin comunicación: se vacían sus celdas (sale de medias/medianas), `estado` = "Sin comunicación", sus datos van a `null` y salta `alarma_comunicacion` (por batería y en el sistema; `alarma_general` la incluye). Antes de ese umbral se mantiene el último dato. Al volver, se recupera sola.
+- Sistema: voltaje/temperatura/SOC = media de las que comunican; corriente y capacidad = suma de ellas; alarmas V/I/T/SOC = OR de las baterías con datos; `baterias_activas`, `baterias_sin_comunicacion`.
+- **Ciclos ya no bloquean** (sustituye a lo de 3.3): `cycles_phase()` se ejecuta al inicio de cada ciclo exterior y solo consulta las baterías sin valor verificado o con el valor más viejo que el intervalo, con máximo 3 consultas por batería; las que fallan siguen pendientes (último valor verificado se conserva) y se reintentan en el siguiente ciclo. `BASE/ciclos` se publica (retenido) cuando se verifica algo nuevo e incluye `pendientes`.
+- Discovery: plantillas con `| default(none)` para que los valores `null` salgan como "desconocido" en Home Assistant; entidades "Alarma de comunicación", "Baterías con comunicación" y "Baterías sin comunicación".
+
 ## Ciclos y alarma de SOC (3.3)
 
-- **Ciclos** (`stat N`): al arrancar y cada `cycles_interval_hours` (12). Aceptación por **doble lectura idéntica** (una respuesta cortada, p. ej. "1" en vez de "123", se descarta). Hasta que todas están verificadas se repite solo por las pendientes y **no se sigue con las lecturas `bat`** (por diseño pedido por Fernan; riesgo: una batería que nunca responda bloquea el resto; la web lo muestra como "Leyendo y verificando… pendientes: N"). El 0 es un valor válido (batería nueva). Al cambiar `num_batteries` se vuelven a leer.
+- **Ciclos** (`stat N`): al arrancar y cada `cycles_interval_hours` (12). Aceptación por **doble lectura idéntica** (una respuesta cortada, p. ej. "1" en vez de "123", se descarta). (En la 3.3 se bloqueaba hasta verificar todas; **desde la 3.4 ya no bloquea**, ver arriba.) El 0 es un valor válido (batería nueva). Al cambiar `num_batteries` se vuelven a leer.
 - Con todo verificado: `BASE/ciclos` (retenido: `baterias`, `maximo`, `verificado` UTC), y el máximo también en `total_system.cycle` y los ciclos de cada una en `total_battery`.
 - **Alarma de SOC**: |SOC de la batería − **mediana** de todas| > `soc_alarm_threshold` (5 puntos por defecto, en puntos de SOC, no relativo). Campos `alarma_soc`/`desviacion_soc` por batería y `alarma_soc`/`desviacion_soc_max` en el sistema; `alarma_general` la incluye. Con 1 batería no hay alarma. Se eligió la mediana (decisión de Fernan, 2026-12-04) porque la media arrastraba a las baterías normales.
 - Discovery: "Alarma de SOC", "Desviación de SOC" (batería) / "Desviación máxima de SOC" (sistema) y "Última lectura de ciclos" (timestamp).
@@ -133,3 +140,4 @@ Para que el trabajo continúe entre sesiones:
 - 2026-12-04: **versión 3.2** (construida, subida a Docker Hub como 3.2 y latest, y redesplegada en server01 con Redeploy en Dockhand): la web deja de usar MQTT/WebSocket, `/api/data`, log de Mongoose reducido, parámetro `mqtt_broker_ws_port` eliminado. Probada en local con broker y batería simulados y en el navegador.
 - 2026-12-04: **versión 3.3** (solo en el código): lectura de ciclos cada 12 h con doble verificación y bloqueo hasta tenerlos todos, topic `BASE/ciclos`, alarma de SOC con umbral configurable, columnas de alarma de SOC en la web, parámetros `cycles_interval_hours` y `soc_alarm_threshold`. Probada con broker y baterías simulados (respuestas corruptas incluidas) y en navegador. Copia previa: `../pylontech_v2.2_es_backup_20261204_antes-3.3/`.
 - 2026-12-04: 3.3 con SOC por **mediana**, publicada (3.3 y latest) y redesplegada en server01. Comprobado en real: MQTT publica sin errores (Fernan ya había puesto las credenciales), ciclos verificados en ~3 min (máximo 500), 15 baterías leídas. Con umbral 5 la alarma de SOC marcó 5 baterías (9, 10, 13, 14, 15, entre +5,6 y +12,9 puntos sobre la mediana ~61 %) mientras cargaban a ~15 A: valorar subir `soc_alarm_threshold`. En el log aparece un login fallido del usuario "torr" (no existe).
+- 2026-12-04: **versión 3.4** (solo en el código): ciclos no bloqueantes, control de comunicación por batería con alarma propia y alarma general, medias recalculadas con las baterías activas, parámetro `comm_alarm_failures`, columna "Alarma comunicación" en la web. Probada con batería muerta/recuperada y ciclos corruptos (simulados) y en navegador. Copia previa: `../pylontech_v2.2_es_backup_20261204_antes-3.4/`.

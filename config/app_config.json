@@ -13,5 +13,6 @@
     "mqtt_discovery_prefix": "homeassistant",
     "mqtt_discovery_celdas": false,
     "cycles_interval_hours": 12,
-    "soc_alarm_threshold": 5
+    "soc_alarm_threshold": 5,
+    "comm_alarm_failures": 3
 }

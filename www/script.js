@@ -31,6 +31,7 @@ document.addEventListener('DOMContentLoaded', () => {
             'mqtt_broker_ip',
             'mqtt_broker_port',
             'cycles_interval_hours',
+            'comm_alarm_failures',
             'soc_alarm_threshold',
             'mqtt_topic_base',
             'mqtt_discovery',
@@ -94,9 +95,9 @@ document.addEventListener('DOMContentLoaded', () => {
                                 throw new Error(`El campo "${field}" debe ser un número válido.`);
                             }
                         }
-                        if (field === 'cycles_interval_hours') {
+                        if (field === 'cycles_interval_hours' || field === 'comm_alarm_failures') {
                             value = parseInt(value, 10);
-                            if (isNaN(value)) throw new Error('El intervalo de ciclos debe ser un número entero de horas.');
+                            if (isNaN(value)) throw new Error(`El campo "${field}" debe ser un número entero.`);
                         }
                         if (field === 'soc_alarm_threshold') {
                             value = parseFloat(value);
@@ -143,7 +144,7 @@ function alarmHtml(v) {
 }
 
 function alarmSocHtml(bat) {
-    if (bat.alarma_soc === undefined) return '-';
+    if (bat.alarma_soc === undefined || bat.alarma_soc === null) return '-';
     const dev = (bat.desviacion_soc === undefined) ? '' : ` (${bat.desviacion_soc > 0 ? '+' : ''}${bat.desviacion_soc})`;
     return bat.alarma_soc === 'OK'
         ? `<span style="color: #2e7d32;">✔ OK${dev}</span>`
@@ -159,14 +160,18 @@ function formatDuration(seconds) {
 function updateCiclosStatus(c, now) {
     const el = document.getElementById('ciclosStatus');
     if (!el || !c) return;
-    if (c.estado === 'leyendo' || !c.ultima_lectura) {
-        const pend = (c.pendientes && c.pendientes.length) ? ` · pendientes: ${c.pendientes.join(', ')}` : '';
-        el.innerHTML = `⏳ Leyendo y verificando los ciclos de las baterías${pend}. Hasta terminar no se muestran el resto de datos.`;
-    } else {
-        const ago = now - c.ultima_lectura;
-        const next = c.ultima_lectura + c.intervalo_horas * 3600 - now;
-        el.innerHTML = `🔄 Ciclos verificados hace ${formatDuration(ago)} (máximo: <b>${c.maximo}</b>) · próxima lectura en ${formatDuration(next)}`;
+    const pend = (c.pendientes && c.pendientes.length) ? c.pendientes : [];
+    if (!c.verificadas) {
+        el.innerHTML = `⏳ Leyendo y verificando los ciclos de las baterías${pend.length ? ' · pendientes: ' + pend.join(', ') : ''}...`;
+        return;
     }
+    const ago = now - c.ultima_lectura;
+    const next = c.proxima_lectura - now;
+    let txt = `🔄 Ciclos verificados hace ${formatDuration(ago)} (máximo: <b>${c.maximo}</b>) · próxima lectura en ${formatDuration(next)}`;
+    if (pend.length) {
+        txt += `<br><span style="color: #c62828;">⚠ Ciclos sin verificar en las baterías ${pend.join(', ')} (se reintenta en cada ciclo); el máximo es de ${c.verificadas}/${c.total}</span>`;
+    }
+    el.innerHTML = txt;
 }
 
 function setAlarmCell(id, v) {
@@ -186,6 +191,7 @@ function updateSystemTable(data) {
     setAlarmCell('sys_alarm_i', data.alarma_corriente);
     setAlarmCell('sys_alarm_t', data.alarma_temperatura);
     setAlarmCell('sys_alarm_s', data.alarma_soc);
+    setAlarmCell('sys_alarm_c', data.alarma_comunicacion);
     setAlarmCell('sys_alarm_g', data.alarma_general);
 }
 
@@ -216,11 +222,12 @@ function updateBatteryTable(data) {
             <td>${bat.soc || '-'}</td>
             <td>${bat.estado || '-'}</td>
             <td>${bat.coulomb || '-'}</td>
-            <td>${bat.cycle || '-'}</td>
+            <td>${(bat.cycle === undefined || bat.cycle === null) ? '-' : bat.cycle}</td>
             <td>${alarmHtml(bat.alarma_voltage)}</td>
             <td>${alarmHtml(bat.alarma_corriente)}</td>
             <td>${alarmHtml(bat.alarma_temperatura)}</td>
             <td>${alarmSocHtml(bat)}</td>
+            <td>${alarmHtml(bat.alarma_comunicacion)}</td>
         `;
         tbody.appendChild(row);
     });
@@ -306,10 +313,12 @@ function updateBatteriesDisplay() {
 
                     html += `<div style="margin-bottom: 30px;">${tableHtml}</div>`;
                 } else {
+                    const tot = (liveBatteries || {})['battery_' + i];
+                    const sinCom = tot && tot.estado === 'Sin comunicación';
                     html += `
-                        <div style="margin-bottom: 20px; padding: 15px; border: 1px solid #eee; border-radius: 8px; background: #fafafa;">
-                            <h3 style="margin-top: 0; color: #666;">🔋 Batería ${i}</h3>
-                            <p style="color: #888;">Esperando datos...</p>
+                        <div style="margin-bottom: 20px; padding: 15px; border: 1px solid ${sinCom ? '#e57373' : '#eee'}; border-radius: 8px; background: ${sinCom ? '#ffebee' : '#fafafa'};">
+                            <h3 style="margin-top: 0; color: ${sinCom ? '#c62828' : '#666'};">🔋 Batería ${i}</h3>
+                            <p style="color: ${sinCom ? '#c62828' : '#888'};">${sinCom ? '⚠ Sin comunicación con esta batería' : 'Esperando datos...'}</p>
                         </div>
                     `;
                 }
@@ -335,6 +344,7 @@ function updateMqttStatus(status, message) {
 // La web pide los datos a la propia aplicación (GET /api/data) cada pocos
 // segundos mientras se ven Totales o Baterías. No usa el broker MQTT.
 let liveNumBatteries = 15;
+let liveBatteries = null;
 let pollTimer = null;
 let pollBusy = false;
 const POLL_MS = 3000;
@@ -356,6 +366,7 @@ async function pollData() {
 
         updateCiclosStatus(d.ciclos, d.now);
         if (d.system) updateSystemTable(d.system);
+        liveBatteries = d.batteries;
         if (d.batteries) updateBatteryTable(d.batteries);
         Object.assign(batteryRawData, d.raw || {});
         Object.keys(batteryCellAlarms).forEach(k => delete batteryCellAlarms[k]);

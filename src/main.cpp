@@ -38,7 +38,8 @@ namespace fs = std::filesystem;
 struct BatteryData {
   int id = 0;
   vector<json> cells;
-  int cycle_count = 0;
+  int cycle_count = -1;  // -1 = aún sin valor verificado
+  int comm_fails = 0;    // lecturas "bat" fallidas seguidas
   bool had_cell_alarm = false; // se publicó una alarma de celda que aún no se ha limpiado
 };
 vector<BatteryData> g_batteries;
@@ -57,6 +58,7 @@ struct AppConfig {
   bool mqtt_discovery_celdas = false;
   double soc_alarm_threshold = 5.0;   // puntos de SOC respecto a la media
   int cycles_interval_hours = 12;     // cada cuántas horas se leen los ciclos
+  int comm_alarm_failures = 3;        // fallos seguidos para dar alarma de comunicación
   string mqtt_user = "";
   string mqtt_password = "";
 };
@@ -93,6 +95,7 @@ void load_config(bool verbose = true) {
                           {"mqtt_discovery_celdas", false},
                           {"soc_alarm_threshold", 5.0},
                           {"cycles_interval_hours", 12},
+                          {"comm_alarm_failures", 3},
                           {"mqtt_user", ""},
                           {"mqtt_password", ""}};
       fs::create_directories("config");
@@ -129,6 +132,8 @@ void load_config(bool verbose = true) {
         std::clamp(j.value("soc_alarm_threshold", 5.0), 0.0, 100.0);
     g_config.cycles_interval_hours =
         std::clamp(j.value("cycles_interval_hours", 12), 1, 168);
+    g_config.comm_alarm_failures =
+        std::clamp(j.value("comm_alarm_failures", 3), 1, 20);
     g_config.mqtt_user = j.value("mqtt_user", "");
     g_config.mqtt_password = j.value("mqtt_password", "");
 
@@ -153,6 +158,7 @@ static json g_live = {{"system", nullptr},
                       {"batteries", nullptr},
                       {"ciclos", {{"estado", "pendiente"}, {"pendientes", json::array()},
                                   {"ultima_lectura", 0}, {"maximo", nullptr},
+                                  {"verificadas", 0}, {"total", 0},
                                   {"valores", json::object()}, {"intervalo_horas", 12}}},
                       {"raw", json::object()},
                       {"cell_alarms", json::object()},
@@ -225,6 +231,11 @@ static string validate_config(const json &j) {
     if (!j["cycles_interval_hours"].is_number_integer()) return "cycles_interval_hours debe ser un número entero";
     int v = j["cycles_interval_hours"].get<int>();
     if (v < 1 || v > 168) return "cycles_interval_hours debe estar entre 1 y 168";
+  }
+  if (j.contains("comm_alarm_failures")) {
+    if (!j["comm_alarm_failures"].is_number_integer()) return "comm_alarm_failures debe ser un número entero";
+    int v = j["comm_alarm_failures"].get<int>();
+    if (v < 1 || v > 20) return "comm_alarm_failures debe estar entre 1 y 20";
   }
   for (const char *k : {"mqtt_discovery", "mqtt_discovery_celdas"}) {
     if (j.contains(k) && !j[k].is_boolean()) return string(k) + " debe ser verdadero/falso";
@@ -416,7 +427,8 @@ static void fn(struct mg_connection *c, int ev, void *ev_data) {
                            {"mqtt_discovery_prefix", "homeassistant"},
                            {"mqtt_discovery_celdas", false},
                            {"soc_alarm_threshold", 5.0},
-                           {"cycles_interval_hours", 12}};
+                           {"cycles_interval_hours", 12},
+                           {"comm_alarm_failures", 3}};
           for (auto it = defaults.begin(); it != defaults.end(); ++it)
             if (!j.contains(it.key())) j[it.key()] = it.value();
           reply_json(c, 200, j);
@@ -904,8 +916,13 @@ void publish_raw_battery(int battery_index) {
   if (battery_index >= (int)g_batteries.size())
     return;
   auto &bat = g_batteries[battery_index];
-  if (bat.cells.empty())
+  if (bat.cells.empty()) {
+    // Sin datos (sin comunicación): la web no debe mostrar valores antiguos
+    live_set_bat("raw", "bat" + bat_id_str(bat.id), json::object());
+    live_set_bat("cell_alarms", "bat" + bat_id_str(bat.id),
+                 json{{"num_celdas", 0}, {"celdas", json::object()}});
     return;
+  }
 
   json celdas;
   json cells_in_alarm = json::object();
@@ -964,14 +981,39 @@ void publish_raw_battery(int battery_index) {
   }
 }
 
+static bool comm_alarm_of(const BatteryData &bat) {
+  return bat.comm_fails >= g_config.comm_alarm_failures;
+}
+
 void publish_total_battery() {
   json total_msg;
   SocInfo si = soc_info();
 
   for (int i = 0; i < (int)g_batteries.size(); ++i) {
     const auto &bat = g_batteries[i];
-    if (bat.cells.empty())
+    string key = "battery_" + to_string(bat.id);
+    bool comm = comm_alarm_of(bat);
+    json cyc = bat.cycle_count >= 0 ? json(bat.cycle_count) : json(nullptr);
+
+    if (bat.cells.empty()) {
+      // Batería sin datos: se publica igualmente con su alarma de comunicación
+      total_msg[key] = {{"no_battery", bat.id},
+                        {"voltage", nullptr},
+                        {"corriente", nullptr},
+                        {"temperatura", nullptr},
+                        {"soc", nullptr},
+                        {"estado", "Sin comunicación"},
+                        {"alarma_voltage", nullptr},
+                        {"alarma_corriente", nullptr},
+                        {"alarma_temperatura", nullptr},
+                        {"alarma_soc", nullptr},
+                        {"desviacion_soc", nullptr},
+                        {"alarma_comunicacion", alarm_text(comm)},
+                        {"fallos_comunicacion", bat.comm_fails},
+                        {"coulomb", nullptr},
+                        {"cycle", cyc}};
       continue;
+    }
 
     double v_sum = 0, i_sum = 0, t_sum = 0, s_sum = 0;
     long coulomb_mah_total = 0;
@@ -1002,7 +1044,6 @@ void publish_total_battery() {
     double coulomb_ah = coulomb_mah_total / 1000.0;
     double coulomb_rounded = round(coulomb_ah * 100) / 100;
 
-    string key = "battery_" + to_string(bat.id);
     total_msg[key] = {{"no_battery", bat.id},
                       {"voltage", voltage_total},
                       {"corriente", current_avg},
@@ -1014,8 +1055,10 @@ void publish_total_battery() {
                       {"alarma_temperatura", alarm_text(al.t)},
                       {"alarma_soc", alarm_text(si.alarm[i])},
                       {"desviacion_soc", round(si.dev[i] * 10) / 10},
+                      {"alarma_comunicacion", alarm_text(comm)},
+                      {"fallos_comunicacion", bat.comm_fails},
                       {"coulomb", coulomb_rounded},
-                      {"cycle", bat.cycle_count}};
+                      {"cycle", cyc}};
   }
 
   live_set("batteries", total_msg);
@@ -1028,6 +1071,11 @@ void publish_total_battery() {
   }
 }
 
+// Totales del sistema. Los valores medios (voltaje, temperatura, SOC) se
+// calculan solo con las baterías que están comunicando; corriente y capacidad
+// son la suma de ellas. Las alarmas (voltaje, corriente, temperatura, SOC)
+// saltan si CUALQUIER batería con datos las tiene, y la alarma de
+// comunicación si alguna batería no responde; la general reúne todas.
 void publish_total_system() {
   SocInfo si = soc_info();
   double sys_voltage_sum = 0;
@@ -1037,11 +1085,14 @@ void publish_total_system() {
   long sys_coulomb_mah_total = 0;
   BatAlarms sys_al;
   sys_al.s = si.any;
-  int sys_cycle_max = 0;
+  int sys_cycle_max = -1;
   int valid_batteries = 0;
+  int comm_batteries = 0;
 
   for (int i = 0; i < (int)g_batteries.size(); ++i) {
     const auto &bat = g_batteries[i];
+    if (comm_alarm_of(bat)) comm_batteries++;
+    if (bat.cycle_count > sys_cycle_max) sys_cycle_max = bat.cycle_count;
     if (bat.cells.empty())
       continue;
 
@@ -1068,44 +1119,64 @@ void publish_total_system() {
     sys_al.i = sys_al.i || al.i;
     sys_al.t = sys_al.t || al.t;
 
-    if (bat.cycle_count > sys_cycle_max) {
-      sys_cycle_max = bat.cycle_count;
-    }
-
     valid_batteries++;
   }
 
-  if (valid_batteries == 0)
-    return;
+  json cyc = sys_cycle_max >= 0 ? json(sys_cycle_max) : json(nullptr);
+  bool comm_any = comm_batteries > 0;
+  json total_system;
 
-  double sys_voltage_avg =
-      round((sys_voltage_sum / valid_batteries) * 100) / 100;
-  double sys_current_total = round(sys_current_sum * 100) / 100;
-  double sys_temp_avg = round((sys_temp_sum / valid_batteries) * 100) / 100;
-  double sys_soc_avg = round((sys_soc_sum / valid_batteries) * 100) / 100;
-  double sys_coulomb_ah = sys_coulomb_mah_total / 1000.0;
-  double sys_coulomb_rounded = round(sys_coulomb_ah * 100) / 100;
+  if (valid_batteries == 0) {
+    // Ninguna batería comunica
+    total_system = {{"voltage", nullptr},
+                    {"corriente", nullptr},
+                    {"temperatura", nullptr},
+                    {"soc", nullptr},
+                    {"estado", "Sin comunicación"},
+                    {"alarma_voltage", nullptr},
+                    {"alarma_corriente", nullptr},
+                    {"alarma_temperatura", nullptr},
+                    {"alarma_soc", nullptr},
+                    {"alarma_comunicacion", alarm_text(comm_any)},
+                    {"alarma_general", alarm_text(comm_any)},
+                    {"desviacion_soc_max", nullptr},
+                    {"baterias_activas", 0},
+                    {"baterias_sin_comunicacion", comm_batteries},
+                    {"coulomb", nullptr},
+                    {"cycle", cyc}};
+  } else {
+    double sys_voltage_avg =
+        round((sys_voltage_sum / valid_batteries) * 100) / 100;
+    double sys_current_total = round(sys_current_sum * 100) / 100;
+    double sys_temp_avg = round((sys_temp_sum / valid_batteries) * 100) / 100;
+    double sys_soc_avg = round((sys_soc_sum / valid_batteries) * 100) / 100;
+    double sys_coulomb_ah = sys_coulomb_mah_total / 1000.0;
+    double sys_coulomb_rounded = round(sys_coulomb_ah * 100) / 100;
 
-  string sys_status = "Inactiva";
-  if (sys_current_total > 0.5) {
-    sys_status = "Cargando";
-  } else if (sys_current_total < -0.5) {
-    sys_status = "Descargando";
+    string sys_status = "Inactiva";
+    if (sys_current_total > 0.5) {
+      sys_status = "Cargando";
+    } else if (sys_current_total < -0.5) {
+      sys_status = "Descargando";
+    }
+
+    total_system = {{"voltage", sys_voltage_avg},
+                    {"corriente", sys_current_total},
+                    {"temperatura", sys_temp_avg},
+                    {"soc", sys_soc_avg},
+                    {"estado", sys_status},
+                    {"alarma_voltage", alarm_text(sys_al.v)},
+                    {"alarma_corriente", alarm_text(sys_al.i)},
+                    {"alarma_temperatura", alarm_text(sys_al.t)},
+                    {"alarma_soc", alarm_text(sys_al.s)},
+                    {"alarma_comunicacion", alarm_text(comm_any)},
+                    {"alarma_general", alarm_text(sys_al.any() || comm_any)},
+                    {"desviacion_soc_max", round(si.max_abs * 10) / 10},
+                    {"baterias_activas", valid_batteries},
+                    {"baterias_sin_comunicacion", comm_batteries},
+                    {"coulomb", sys_coulomb_rounded},
+                    {"cycle", cyc}};
   }
-
-  json total_system = {{"voltage", sys_voltage_avg},
-                       {"corriente", sys_current_total},
-                       {"temperatura", sys_temp_avg},
-                       {"soc", sys_soc_avg},
-                       {"estado", sys_status},
-                       {"alarma_voltage", alarm_text(sys_al.v)},
-                       {"alarma_corriente", alarm_text(sys_al.i)},
-                       {"alarma_temperatura", alarm_text(sys_al.t)},
-                       {"alarma_soc", alarm_text(sys_al.s)},
-                       {"alarma_general", alarm_text(sys_al.any())},
-                       {"desviacion_soc_max", round(si.max_abs * 10) / 10},
-                       {"coulomb", sys_coulomb_rounded},
-                       {"cycle", sys_cycle_max}};
 
   live_set("system", total_system);
   string topic = topic_of("total_system");
@@ -1157,11 +1228,14 @@ static const DiscAlarm DISC_ALARMS[] = {
     {"alarma_voltage", "Alarma de voltaje"},
     {"alarma_corriente", "Alarma de corriente"},
     {"alarma_temperatura", "Alarma de temperatura"},
-    {"alarma_soc", "Alarma de SOC"}};
+    {"alarma_soc", "Alarma de SOC"},
+    {"alarma_comunicacion", "Alarma de comunicación"}};
 static const DiscField DISC_BAT_EXTRA[] = {
     {"desviacion_soc", "Desviación de SOC", "%", "", true}};
 static const DiscField DISC_SYS_EXTRA[] = {
-    {"desviacion_soc_max", "Desviación máxima de SOC", "%", "", true}};
+    {"desviacion_soc_max", "Desviación máxima de SOC", "%", "", true},
+    {"baterias_activas", "Baterías con comunicación", "", "", true},
+    {"baterias_sin_comunicacion", "Baterías sin comunicación", "", "", true}};
 
 static json sensor_cfg(const string &uid, const string &name,
                        const string &topic, const string &tmpl,
@@ -1196,12 +1270,12 @@ bool publish_discovery() {
     ok &= discovery_put("sensor", string("sistema_") + f.key,
                         sensor_cfg(string(NODE) + "_sistema_" + f.key,
                                    f.name, sys_topic,
-                                   string("{{ value_json.") + f.key + " }}", f,
+                                   string("{{ value_json.") + f.key + " | default(none) }}", f,
                                    sys_dev));
   for (const auto &f : DISC_SYS_EXTRA)
     ok &= discovery_put("sensor", string("sistema_") + f.key,
                         sensor_cfg(string(NODE) + "_sistema_" + f.key, f.name,
-                                   sys_topic, string("{{ value_json.") + f.key + " }}",
+                                   sys_topic, string("{{ value_json.") + f.key + " | default(none) }}",
                                    f, sys_dev));
   // Última lectura verificada de los ciclos (topic BASE/ciclos)
   ok &= discovery_put(
@@ -1217,12 +1291,12 @@ bool publish_discovery() {
     ok &= discovery_put("binary_sensor", string("sistema_") + a.key,
                         alarm_cfg(string(NODE) + "_sistema_" + a.key, a.name,
                                   sys_topic,
-                                  string("{{ value_json.") + a.key + " }}",
+                                  string("{{ value_json.") + a.key + " | default(none) }}",
                                   sys_dev));
   ok &= discovery_put("binary_sensor", "sistema_alarma_general",
                       alarm_cfg(string(NODE) + "_sistema_alarma_general",
                                 "Alarma general", sys_topic,
-                                "{{ value_json.alarma_general }}", sys_dev));
+                                "{{ value_json.alarma_general | default(none) }}", sys_dev));
 
   for (int n = 1; n <= 16; ++n) {
     string id = bat_id_str(n);
@@ -1237,19 +1311,19 @@ bool publish_discovery() {
       ok &= discovery_put(
           "sensor", pre + f.key,
           active ? sensor_cfg(string(NODE) + "_" + pre + f.key, f.name, tb,
-                              "{{ " + base + f.key + " }}", f, dev)
+                              "{{ " + base + f.key + " | default(none) }}", f, dev)
                  : json(nullptr));
     for (const auto &f : DISC_BAT_EXTRA)
       ok &= discovery_put(
           "sensor", pre + f.key,
           active ? sensor_cfg(string(NODE) + "_" + pre + f.key, f.name, tb,
-                              "{{ " + base + f.key + " }}", f, dev)
+                              "{{ " + base + f.key + " | default(none) }}", f, dev)
                  : json(nullptr));
     for (const auto &a : DISC_ALARMS)
       ok &= discovery_put(
           "binary_sensor", pre + a.key,
           active ? alarm_cfg(string(NODE) + "_" + pre + a.key, a.name, tb,
-                             "{{ " + base + a.key + " }}", dev)
+                             "{{ " + base + a.key + " | default(none) }}", dev)
                  : json(nullptr));
 
     // Celdas en alarma (solo existe el topic cuando hay alguna)
@@ -1311,36 +1385,60 @@ void maybe_publish_discovery() {
   }
 }
 
-// === LECTURA VERIFICADA DE LOS CICLOS ===
+// === LECTURA VERIFICADA DE LOS CICLOS (no bloqueante) ===
 // Los ciclos de trabajo (comando "stat N") se leen al arrancar y después cada
 // cycles_interval_hours (12 h por defecto). Una lectura solo se acepta si es
 // numérica y se repite igual en dos consultas seguidas (las comunicaciones son
-// frágiles y a veces llega una respuesta cortada). Hasta que TODAS las
-// baterías tienen un valor verificado no se sigue con el resto de lecturas.
-static bool g_cycles_ever_ok = false;
-static chrono::steady_clock::time_point g_cycles_last_ok;
-static long long g_cycles_last_epoch = 0;
-static int g_cycles_max = 0;
-static json g_cycles_vals = json::object();
+// frágiles y a veces llega una respuesta cortada). Si una batería no consigue
+// verificarse, NO se bloquea nada: sigue la lectura del resto y se reintenta
+// en el siguiente ciclo. Mientras tanto se mantiene su último valor verificado.
+struct CycleState {
+  int value = -1;      // último valor verificado (-1 = ninguno)
+  int cand = -1;       // lectura pendiente de confirmar
+  time_t verified = 0; // cuándo se verificó
+};
+static vector<CycleState> g_cyc;
 
-static void update_cycles_live(const char *estado, const vector<int> &pending) {
-  json j = {{"estado", estado},
-            {"pendientes", pending},
-            {"ultima_lectura", g_cycles_last_epoch},
-            {"maximo", g_cycles_ever_ok ? json(g_cycles_max) : json(nullptr)},
-            {"valores", g_cycles_vals},
-            {"intervalo_horas", g_config.cycles_interval_hours}};
-  live_set("ciclos", j);
+static json cycles_json(bool *all_ok = nullptr) {
+  json vals = json::object();
+  json pend = json::array();
+  int maxv = -1, ver = 0;
+  time_t last = 0, next = 0;
+  long interval = g_config.cycles_interval_hours * 3600L;
+  for (int i = 0; i < (int)g_cyc.size(); ++i) {
+    if (g_cyc[i].value >= 0) {
+      vals[to_string(i + 1)] = g_cyc[i].value;
+      maxv = std::max(maxv, g_cyc[i].value);
+      ver++;
+      last = std::max(last, g_cyc[i].verified);
+      time_t due = g_cyc[i].verified + interval;
+      if (next == 0 || due < next) next = due;
+    } else {
+      pend.push_back(i + 1);
+    }
+  }
+  if (all_ok) *all_ok = pend.empty() && !g_cyc.empty();
+  return {{"estado", pend.empty() ? "ok" : (ver == 0 ? "leyendo" : "parcial")},
+          {"pendientes", pend},
+          {"verificadas", ver},
+          {"total", (int)g_cyc.size()},
+          {"ultima_lectura", (long long)last},
+          {"proxima_lectura", (long long)next},
+          {"maximo", maxv >= 0 ? json(maxv) : json(nullptr)},
+          {"valores", vals},
+          {"intervalo_horas", g_config.cycles_interval_hours}};
 }
 
 static bool publish_ciclos() {
-  time_t now = time(nullptr);
+  json c = cycles_json();
+  time_t last = (time_t)c["ultima_lectura"].get<long long>();
   struct tm tmv;
-  gmtime_r(&now, &tmv);
+  gmtime_r(&last, &tmv);
   char buf[32];
   strftime(buf, sizeof(buf), "%Y-%m-%dT%H:%M:%SZ", &tmv);
-  json payload = {{"baterias", g_cycles_vals},
-                  {"maximo", g_cycles_max},
+  json payload = {{"baterias", c["valores"]},
+                  {"maximo", c["maximo"]},
+                  {"pendientes", c["pendientes"]},
                   {"verificado", buf}};
   return mqtt_publish(topic_of("ciclos"), payload.dump(), true);
 }
@@ -1350,78 +1448,68 @@ static void resize_batteries(int n) {
   for (int k = 0; k < n; ++k) g_batteries[k].id = k + 1;
 }
 
-static void read_cycles_verified() {
+// Lee y verifica los ciclos de las baterías que lo necesitan (sin valor o con
+// el valor más viejo que el intervalo). A lo sumo 3 consultas por batería.
+static void cycles_phase() {
   int n = g_config.num_batteries;
-  vector<int> accepted(n, -1), cand(n, -1);
-  log_message("📊 Leyendo ciclos (verificados con doble lectura)...");
-  vector<int> pending(n);
-  for (int i = 0; i < n; ++i) pending[i] = i + 1;
-  update_cycles_live("leyendo", pending);
-
-  while (true) {
-    pending.clear();
-    for (int i = 1; i <= n; ++i) {
-      if (accepted[i - 1] >= 0) continue;
-      string resp = send_battery_command("stat " + to_string(i));
-      int v = parse_stat_response(resp);
-      if (v < 0) {
-        cand[i - 1] = -1;
-        pending.push_back(i);
-        log_message("⚠️ Batería " + to_string(i) +
-                    ": respuesta de ciclos no válida, se repetirá");
-      } else if (v == cand[i - 1]) {
-        accepted[i - 1] = v;
-        log_message("   Batería " + to_string(i) + ": ciclos = " +
-                    to_string(v) + " (verificado)");
-      } else {
-        cand[i - 1] = v;
-        pending.push_back(i);
-        log_message("   Batería " + to_string(i) + ": lectura " + to_string(v) +
-                    ", falta confirmarla");
-      }
-      this_thread::sleep_for(
-          chrono::milliseconds(g_config.delay_between_batteries));
-    }
-    update_cycles_live("leyendo", pending);
-    if (pending.empty()) break;
-
-    log_message("🔄 Ciclos pendientes de verificar: " + to_string(pending.size()) +
-                " batería(s); se vuelve a preguntar");
-    this_thread::sleep_for(chrono::seconds(3));
-    // Si cambia el nº de baterías durante la espera, se empieza de nuevo
-    load_config(false);
-    if (g_config.num_batteries != n) {
-      n = g_config.num_batteries;
-      accepted.assign(n, -1);
-      cand.assign(n, -1);
-      log_message("🔧 Nº de baterías cambiado a " + to_string(n) +
-                  ": se vuelven a leer los ciclos");
-    }
-  }
-
-  if ((int)g_batteries.size() != n) resize_batteries(n);
-  g_cycles_vals = json::object();
-  g_cycles_max = 0;
+  g_cyc.resize(n);
+  time_t now = time(nullptr);
+  long interval = g_config.cycles_interval_hours * 3600L;
+  vector<int> due;
   for (int i = 0; i < n; ++i) {
-    g_batteries[i].cycle_count = accepted[i];
-    g_cycles_vals[to_string(i + 1)] = accepted[i];
-    g_cycles_max = std::max(g_cycles_max, accepted[i]);
+    if (g_cyc[i].value < 0 || now - g_cyc[i].verified >= interval) {
+      g_cyc[i].cand = -1;
+      due.push_back(i + 1);
+    }
   }
-  g_cycles_ever_ok = true;
-  g_cycles_last_ok = chrono::steady_clock::now();
-  g_cycles_last_epoch = (long long)time(nullptr);
-  update_cycles_live("ok", {});
-  log_message("✅ Todos los ciclos verificados. Máximo: " + to_string(g_cycles_max));
-  if (publish_ciclos())
-    log_message("✅ MQTT ciclos: " + topic_of("ciclos"));
-  else
-    log_message("❌ MQTT error: " + topic_of("ciclos"));
-}
+  if (due.empty()) return;
 
-static bool cycles_due() {
-  return !g_cycles_ever_ok ||
-         chrono::steady_clock::now() - g_cycles_last_ok >=
-             chrono::hours(g_config.cycles_interval_hours);
+  log_message("📊 Leyendo ciclos de " + to_string(due.size()) +
+              " batería(s) (doble lectura para verificar)...");
+  bool changed = false;
+  for (int attempt = 0; attempt < 3 && !due.empty(); ++attempt) {
+    vector<int> still;
+    for (int id : due) {
+      string resp = send_battery_command("stat " + to_string(id));
+      int v = parse_stat_response(resp);
+      CycleState &c = g_cyc[id - 1];
+      if (v < 0) {
+        c.cand = -1;
+        still.push_back(id);
+        log_message("⚠️ Batería " + to_string(id) + ": respuesta de ciclos no válida");
+      } else if (v == c.cand) {
+        c.value = v;
+        c.verified = time(nullptr);
+        c.cand = -1;
+        changed = true;
+        log_message("   Batería " + to_string(id) + ": ciclos = " + to_string(v) + " (verificado)");
+      } else {
+        c.cand = v;
+        still.push_back(id);
+      }
+      this_thread::sleep_for(chrono::milliseconds(g_config.delay_between_batteries));
+    }
+    due = still;
+  }
+
+  for (int i = 0; i < n && i < (int)g_batteries.size(); ++i)
+    g_batteries[i].cycle_count = g_cyc[i].value;
+  live_set("ciclos", cycles_json());
+
+  if (!due.empty()) {
+    string lst;
+    for (int id : due) lst += (lst.empty() ? "" : ", ") + to_string(id);
+    log_message("⚠️ Ciclos sin verificar en las baterías: " + lst +
+                " (no se bloquea nada; se reintentará en el siguiente ciclo)");
+  }
+  if (changed) {
+    json c = cycles_json();
+    log_message("✅ Ciclos verificados: " + to_string(c["verificadas"].get<int>()) + "/" +
+                to_string(c["total"].get<int>()) + ", máximo " +
+                (c["maximo"].is_null() ? string("-") : to_string(c["maximo"].get<int>())));
+    log_message(publish_ciclos() ? "✅ MQTT ciclos: " + topic_of("ciclos")
+                                 : "❌ MQTT error: " + topic_of("ciclos"));
+  }
 }
 
 int main() {
@@ -1450,13 +1538,11 @@ int main() {
 
   while (true) {
     load_config();
-    if ((int)g_batteries.size() != g_config.num_batteries) {
+    if ((int)g_batteries.size() != g_config.num_batteries)
       resize_batteries(g_config.num_batteries);
-      g_cycles_ever_ok = false; // hay que leer los ciclos de las nuevas
-    }
 
     maybe_publish_discovery();
-    if (cycles_due()) read_cycles_verified();
+    cycles_phase(); // solo consulta las que lo necesitan; nunca bloquea
 
     int total_ms = g_config.delay_between_cycle_battery * 60 * 1000;
     int time_per_cycle =
@@ -1475,8 +1561,7 @@ int main() {
         log_message("🔧 Nº de baterías cambiado a " +
                     to_string(g_config.num_batteries));
         resize_batteries(g_config.num_batteries);
-        g_cycles_ever_ok = false;
-        break; // vuelve a leer los ciclos con el nuevo número
+        break; // el bucle exterior lee los ciclos de las nuevas
       }
       for (int i = 1; i <= g_config.num_batteries; ++i) {
         string cmd_bat = "bat " + to_string(i);
@@ -1485,7 +1570,24 @@ int main() {
 
         json bat_flat = parse_bat_table_to_flat_json(resp_bat);
         if (i - 1 < (int)g_batteries.size()) {
-          g_batteries[i - 1].cells = flat_json_to_cells(bat_flat);
+          auto &b = g_batteries[i - 1];
+          vector<json> cells = flat_json_to_cells(bat_flat);
+          if ((int)cells.size() == 15) {
+            // Tabla completa: lectura correcta
+            if (b.comm_fails > 0)
+              log_message("✅ Batería " + to_string(i) + ": comunicación recuperada");
+            b.cells = cells;
+            b.comm_fails = 0;
+          } else {
+            // Sin respuesta o tabla incompleta
+            b.comm_fails++;
+            log_message("⚠️ Batería " + to_string(i) + ": lectura fallida (" +
+                        to_string(cells.size()) + "/15 celdas), fallo " +
+                        to_string(b.comm_fails));
+            // Con el fallo confirmado se deja de usar su último dato en los
+            // totales; antes se mantiene para no oscilar por un fallo suelto
+            if (b.comm_fails >= g_config.comm_alarm_failures) b.cells.clear();
+          }
         }
 
         publish_raw_battery(i - 1);

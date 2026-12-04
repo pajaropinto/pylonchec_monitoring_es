@@ -48,6 +48,7 @@
                         <th>Alarma corriente</th>
                         <th>Alarma temperatura</th>
                         <th>Alarma SOC</th>
+                        <th>Alarma comunicación</th>
                         <th>Alarma general</th>
                     </tr>
                 </thead>
@@ -64,6 +65,7 @@
                         <td id="sys_alarm_i">-</td>
                         <td id="sys_alarm_t">-</td>
                         <td id="sys_alarm_s">-</td>
+                        <td id="sys_alarm_c">-</td>
                         <td id="sys_alarm_g">-</td>
                     </tr>
                 </tbody>
@@ -85,6 +87,7 @@
                         <th>Alarma I</th>
                         <th>Alarma T</th>
                         <th>Alarma SOC</th>
+                        <th>Alarma comunicación</th>
                     </tr>
                 </thead>
                 <tbody id="batteryTableBody">
@@ -144,6 +147,11 @@
                 <div class="config-group">
                     <label for="cycles_interval_hours">Leer ciclos cada (horas):</label>
                     <input type="number" id="cycles_interval_hours" min="1" max="168">
+                </div>
+
+                <div class="config-group">
+                    <label for="comm_alarm_failures">Fallos seguidos para alarma de comunicación:</label>
+                    <input type="number" id="comm_alarm_failures" min="1" max="20">
                 </div>
 
                 <div class="config-group">
