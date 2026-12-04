@@ -54,7 +54,7 @@ Cuando un dato técnico (límites, tensiones, comandos, compatibilidades, firmwa
 
 ## Versión
 
-- **Versión actual: 3.7** (arrancamos en 3.1 el 2026-12-04). **Publicada en Docker Hub (3.7 y latest) y desplegada en server01 el 2026-12-04.** Se define solo en `src/version.hpp` (`APP_VERSION`); se muestra en la web (junto al título), en el log de arranque y en las etiquetas de la imagen (`INSTRUCIONES.txt` la lee de ahí).
+- **Versión actual: 3.8** en el código (arrancamos en 3.1 el 2026-12-04). **Publicada y desplegada en server01: la 3.7** (la 3.8 está sin subir hasta el OK de Fernan). Se define solo en `src/version.hpp` (`APP_VERSION`); se muestra en la web (junto al título), en el log de arranque y en las etiquetas de la imagen (`INSTRUCIONES.txt` la lee de ahí).
 - **Regla de trabajo**: al terminar cada conjunto de modificaciones, subir el número (3.1 → 3.2 …) en `src/version.hpp`, anotarlo en el registro de cambios de este fichero y en el título del README. Si el cambio es grande (nueva función importante) subir el primer número; preguntar a Fernan si hay duda.
 
 ## Imagen Docker
@@ -70,6 +70,16 @@ Cuando un dato técnico (límites, tensiones, comandos, compatibilidades, firmwa
 - Config y usuarios en `/main/storage/docker/pylontech_monitor/config/` (la carpeta es de root: Claude no puede escribir por SSH; se configura desde la web). Por SSH como `claude` no hay acceso al socket de Docker.
 - Redeploy: en Dockhand > Stacks > icono Redeploy del stack (con "Pull images", el compose lleva `pull_policy: always`) — se hizo para pasar a la 3.2.
 - **2026-12-04: desplegada la 3.1** (luego la 3.2) (imagen `pajaropinto/pylontech_monitor_es:latest`, IP 172.100.0.85, puerto 61616). Arrancó con configuración por defecto (sin usuario/contraseña MQTT); el broker (10.0.0.250:1883) no admite conexiones anónimas.
+
+## Versión 3.8: mejoras de la revisión (2026-12-04)
+
+- **Consola** (`console_command`): se lee hasta "Command completed successfully" (sin esperar silencios; límite de tiempo y 256 KB) y solo se acepta el texto tras el **eco de la propia orden**; `stat` exige "Device address N". El conversor reenvía la salida a todos los clientes (comprobado con captura real en `notas/consola/`).
+- **Bucle**: cada vuelta `pwr` (todas las baterías) + `bat N` por turnos (`cells_per_cycle`, 2) + totales a la web; MQTT cada `mqtt_publish_interval_s` (30). Ciclo exterior por tiempo real (`delay_between_cycle_battery`): config, descubrimiento y `stat` pendientes.
+- **Datos por batería** desde `pwr`: voltaje, corriente, SOC del BMS, celda más alta/baja (desequilibrio), temperaturas (`temperatura` = media de celdas si hay detalle, si no (Tlow+Thigh)/2), MOSFET, estados del BMS. Desde `bat`: capacidad restante real (`capacidad_ah` = media de celdas), energía, `coulomb` (×15, compatibilidad), estados por celda, BAL (ahora la última columna). Desde `stat`: SOH y eventos de protección (`BASE/batNN/estadisticas`).
+- **Alarmas nuevas**: `alarma_desequilibrio` (> `cell_imbalance_mv`, 50 mV, salvo Vhigh ≥ 3,45 V) y `alarma_bms`; SOC por grupos de tamaño (±15 % de capacidad total estimada) y SOC del sistema ponderado. La general las incluye.
+- **Robustez**: SIGPIPE ignorado y `MSG_NOSIGNAL`; descubrimiento se abandona al primer mensaje que falla (antes ~3,2 h bloqueado); config guardada de forma atómica; config compartida entre hilos con mutex (`cfg_snapshot`).
+- **Vigilancia**: `/api/health` (público, 503 si no hay ciclos en 300 s; HEALTHCHECK de Docker), hilo con conexión MQTT permanente y mensaje de última voluntad en `BASE/estado_app` (online/offline); todas las entidades de HA llevan `availability_topic`.
+- Probado con consola y broker simulados a partir de la captura real (respuestas mezcladas, BAL=Y, batería ausente, alarma de MOSFET, alarma de celda, consola lenta, caída de la app → offline, broker inalcanzable → descubrimiento abandonado en 15 s).
 
 ## Integración con Home Assistant (migración 2026-12-04)
 
@@ -159,3 +169,4 @@ Para que el trabajo continúe entre sesiones:
 - 2026-12-04: **versión 3.7**: el descubrimiento de Home Assistant y `BASE/ciclos` se publican con **QoS 1** (esperan el PUBACK) y hasta 3 reintentos; con QoS 0 se perdían 1-2 de los ~700 mensajes de descubrimiento en cada arranque (faltaban sensores "Celdas").
 - 2026-12-04: migración de Home Assistant terminada (ver sección "Integración con Home Assistant"); apps 3.5, 3.6 y 3.7 subidas y desplegadas.
 - 2026-12-04: revisión completa del programa (`notas/2026-12-04_revision_programa.md`) y captura real de consola `bat`/`stat`/`pwr` en `notas/consola/`. Confirmados: respuestas de otra batería aceptadas (el conversor reenvía toda la salida a todos los clientes), BAL siempre "N" (Coulomb ocupa dos campos), bloqueo de ~3 h si el broker no responde durante el descubrimiento.
+- 2026-12-04: **versión 3.8** (solo en el código): las 10 mejoras de la revisión (ver sección "Versión 3.8"). Copia previa: `../pylontech_v2.2_es_backup_20261204_antes-3.8/`.

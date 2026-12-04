@@ -36,6 +36,11 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# Configuración de prueba que no apunta a las baterías ni al broker reales
+mkdir -p "$TMP/config"
+cat > "$TMP/config/app_config.json" <<'CFG'
+{"num_batteries": 2, "battery_tcp_ip": "127.0.0.1", "battery_tcp_port": 1, "mqtt_broker_ip": "127.0.0.1", "mqtt_broker_port": 1, "delay_between_batteries": 200, "delay_between_cycle_battery": 1}
+CFG
 docker run -d --name "$NAME" -v "$TMP/config:/app/config" "${IMAGE}:${VERSION}" >/dev/null
 
 i=0
@@ -57,6 +62,8 @@ docker exec "$NAME" sh -c '
     done
     echo "    herramientas presentes (sudo, nano, apt/apk, ...)"
     test -f /app/config/app_config.json && test -f /app/config/users.json
+    curl -sf http://127.0.0.1:61616/api/health >/dev/null || { echo "/api/health no responde OK"; exit 1; }
+    echo "    /api/health responde OK"
     echo "    configuración y usuarios creados en el volumen"
     code=$(curl -s -o /dev/null -w "%{http_code}" -X POST -H "Content-Type: application/json" \
         -d "{\"username\":\"admin\",\"password\":\"admin\"}" http://127.0.0.1:61616/api/login)

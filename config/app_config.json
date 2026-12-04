@@ -14,5 +14,8 @@
     "mqtt_discovery_celdas": false,
     "cycles_interval_hours": 12,
     "soc_alarm_threshold": 5,
-    "comm_alarm_failures": 3
+    "comm_alarm_failures": 3,
+    "cell_imbalance_mv": 50,
+    "cells_per_cycle": 2,
+    "mqtt_publish_interval_s": 30
 }

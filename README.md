@@ -1,6 +1,6 @@
 # Monitor Pylontech (ES) — versión 3.6
 
-Monitorización de **baterías de litio de baja tensión Pylontech** (US2000/US3000/US5000 y similares) a través de su **puerto de consola**, con publicación en **MQTT**, **autodescubrimiento de Home Assistant** y una **web propia con control de usuarios**. Todo en un único contenedor Docker pequeño (Alpine + C++, ~35 MB), para **x86-64 y ARM64** (Raspberry Pi), sin dependencias externas salvo el broker MQTT y el conversor de las baterías.
+Monitorización de **baterías de litio de baja tensión Pylontech** (US2000/US3000/US5000 y similares) a través de su **puerto de consola**, con publicación en **MQTT**, **autodescubrimiento de Home Assistant** y una **web propia con control de usuarios**. Incluye `/api/health` (sin sesión; lo usa el HEALTHCHECK de Docker y da 503 si el ciclo de lectura se para). Todo en un único contenedor Docker pequeño (Alpine + C++, ~35 MB), para **x86-64 y ARM64** (Raspberry Pi), sin dependencias externas salvo el broker MQTT y el conversor de las baterías.
 
 ## Qué hace
 
@@ -56,16 +56,26 @@ Abre `http://[servidor]:61616`. Usuario y contraseña iniciales: **`admin` / `ad
 - Si pierdes el acceso: para el contenedor, borra `config/users.json` y arranca; vuelve `admin` / `admin`.
 - La web va por HTTP sin cifrar (pensada para red local). La contraseña MQTT nunca llega al navegador.
 
+## Cómo lee las baterías (desde la 3.8)
+
+- **`pwr`** (una sola orden para las 15 baterías): datos del BMS de cada módulo cada pocos segundos (voltaje, corriente, SOC del BMS, celda más alta/baja, temperaturas, estados y alarmas del BMS).
+- **`bat N`** por turnos (`cells_per_cycle` baterías en cada vuelta): detalle de las 15 celdas (capacidad restante, energía, estados por celda y balanceo).
+- **`stat N`** cada `cycles_interval_hours`: ciclos, **SOH** y contadores de protecciones del BMS.
+- Cada respuesta solo se acepta si es la de la orden enviada (eco de la orden, fin "Command completed successfully" y, en `stat`, "Device address N"): el conversor reenvía la salida a todos los clientes y antes se podían colar datos de otra batería.
+
 ## Configuración (`config/app_config.json`)
 
 | Parámetro | Por defecto | Descripción |
 |---|---|---|
 | `num_batteries` | 15 | Baterías instaladas (1–16). Se aplica en caliente |
 | `battery_tcp_ip` / `battery_tcp_port` | — | Conversor TCP/serie de la consola |
-| `delay_between_batteries` | 2000 | Pausa entre baterías (ms, mínimo 100) |
-| `delay_between_cycle_battery` | 5 | Minutos que se repite la lectura `bat` antes de volver a leer los ciclos |
+| `delay_between_batteries` | 2000 | Pausa entre órdenes a la consola (ms, mínimo 100) |
+| `delay_between_cycle_battery` | 5 | Cada cuántos minutos se revisan la configuración, el autodescubrimiento y los ciclos pendientes |
 | `cycles_interval_hours` | 12 | Cada cuántas horas se leen y verifican los ciclos (1–168) |
 | `comm_alarm_failures` | 3 | Lecturas fallidas seguidas para dar una batería por sin comunicación (1–20) |
+| `cell_imbalance_mv` | 50 | Alarma de desequilibrio: celda más alta − más baja (mV), salvo por encima de 3,45 V (final de carga) |
+| `cells_per_cycle` | 2 | Baterías con lectura de detalle de celdas (`bat N`) en cada vuelta |
+| `mqtt_publish_interval_s` | 30 | Cada cuántos segundos se publican los totales en MQTT (la web se actualiza en cada vuelta) |
 | `soc_alarm_threshold` | 5 | Alarma de SOC: puntos de % de diferencia entre el SOC de una batería y la mediana de todas (0–100) |
 | `mqtt_broker_ip` / `mqtt_broker_port` | — / 1883 | Broker MQTT |
 | `mqtt_user` / `mqtt_password` | vacío | Credenciales MQTT (vacío = sin autenticación) |
@@ -86,6 +96,8 @@ Con `BASE` = `mqtt_topic_base`:
 | `BASE/total_battery` | Un objeto `battery_N` por batería con los mismos valores (incluida `potencia` y `energia`) y sus alarmas |
 | `BASE/batNN` | Las 15 celdas de la batería NN con todos sus valores y estados |
 | `BASE/batNN/alarmas` | Solo existe mientras haya celdas en alarma (ver abajo) |
+| `BASE/batNN/estadisticas` | Con retención. Tras cada lectura de `stat`: ciclos, SOH, eventos de protección (suma) y todos los contadores del BMS |
+| `BASE/estado_app` | Con retención: `online` / `offline` (mensaje de última voluntad: `offline` al instante si la app cae o el ciclo de lectura se para) |
 | `BASE/ciclos` | Con retención. Se publica tras cada lectura verificada: `baterias` (ciclos de cada una), `maximo` y `verificado` (fecha y hora UTC) |
 
 ### Alarmas
@@ -93,7 +105,10 @@ Con `BASE` = `mqtt_topic_base`:
 - Una celda está en alarma de un tipo (voltaje, corriente o temperatura) si su estado no es `Normal`.
 - **Sistema** (`total_system`): `alarma_voltage`, `alarma_corriente`, `alarma_temperatura`, `alarma_soc`, `alarma_comunicacion` y `alarma_general` (que reúne todas). Además `baterias_activas` y `baterias_sin_comunicacion`. Valen `OK` si ninguna batería tiene alarma de ese tipo y `ALARMA` si alguna la tiene.
 - **Batería** (`total_battery`): `alarma_voltage`, `alarma_corriente`, `alarma_temperatura`, `alarma_soc` y `alarma_comunicacion` de cada batería (`OK` / `ALARMA`; `null` las de datos si no comunica, con estado "Sin comunicación"), y `desviacion_soc` (puntos de SOC respecto a la mediana; en el sistema, `desviacion_soc_max`).
-- **SOC:** una batería está en alarma si su SOC (media de sus celdas) se desvía de la **mediana** de todas las baterías más que `soc_alarm_threshold`. La mediana no se deja arrastrar por una batería desviada (con 2 baterías coincide con la media).
+- **SOC:** una batería está en alarma si su SOC se desvía más que `soc_alarm_threshold` de la **mediana de las baterías de su mismo tamaño** (capacidad total estimada parecida, ±15 %): los módulos pequeños suben y bajan de SOC más deprisa. El SOC del sistema está **ponderado por capacidad**.
+- **Desequilibrio de celdas** (`alarma_desequilibrio`, `desequilibrio_mv`, `celda_min`/`celda_max`): celda más alta − más baja según el BMS.
+- **BMS** (`alarma_bms`, `detalle_bms`): estados del módulo que no son de una celda (SysAlarm, B.V.St, B.T.St, temperatura del MOSFET).
+- La **alarma general** reúne voltaje, corriente, temperatura, SOC, desequilibrio, BMS y comunicación.
 - **Celda** (`BASE/batNN/alarmas`): solo se publica si hay alguna; indica las celdas y los parámetros en alarma con su estado y valor, p. ej.
   `{"num_celdas":1,"celdas":{"3":{"voltage":{"estado":"High","valor":3.62}}}}`.
   Cuando se despeja, se envía una vez `{"num_celdas":0,"celdas":{}}`.

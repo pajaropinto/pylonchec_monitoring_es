@@ -32,6 +32,9 @@ document.addEventListener('DOMContentLoaded', () => {
             'mqtt_broker_port',
             'cycles_interval_hours',
             'comm_alarm_failures',
+            'cell_imbalance_mv',
+            'cells_per_cycle',
+            'mqtt_publish_interval_s',
             'soc_alarm_threshold',
             'mqtt_topic_base',
             'mqtt_discovery',
@@ -95,7 +98,7 @@ document.addEventListener('DOMContentLoaded', () => {
                                 throw new Error(`El campo "${field}" debe ser un número válido.`);
                             }
                         }
-                        if (field === 'cycles_interval_hours' || field === 'comm_alarm_failures') {
+                        if (['cycles_interval_hours', 'comm_alarm_failures', 'cell_imbalance_mv', 'cells_per_cycle', 'mqtt_publish_interval_s'].includes(field)) {
                             value = parseInt(value, 10);
                             if (isNaN(value)) throw new Error(`El campo "${field}" debe ser un número entero.`);
                         }
@@ -179,6 +182,12 @@ function setAlarmCell(id, v) {
     if (el) el.innerHTML = alarmHtml(v);
 }
 
+function val(v) { return (v === undefined || v === null) ? '-' : v; }
+
+function esc(t) {
+    return String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
 function updateSystemTable(data) {
     document.getElementById('sys_voltage').textContent = data.voltage || '-';
     document.getElementById('sys_current').textContent = data.corriente || '-';
@@ -187,12 +196,16 @@ function updateSystemTable(data) {
     document.getElementById('sys_power').textContent = (data.potencia === undefined || data.potencia === null) ? '-' : data.potencia;
     document.getElementById('sys_energy').textContent = (data.energia === undefined || data.energia === null) ? '-' : data.energia;
     document.getElementById('sys_status').textContent = data.estado || '-';
-    document.getElementById('sys_coulomb').textContent = data.coulomb || '-';
+    document.getElementById('sys_coulomb').textContent = val(data.capacidad_ah);
+    document.getElementById('sys_soh').textContent = val(data.soh_min);
+    document.getElementById('sys_deseq').textContent = val(data.desequilibrio_max_mv);
     document.getElementById('sys_cycle').textContent = data.cycle || '-';
     setAlarmCell('sys_alarm_v', data.alarma_voltage);
     setAlarmCell('sys_alarm_i', data.alarma_corriente);
     setAlarmCell('sys_alarm_t', data.alarma_temperatura);
     setAlarmCell('sys_alarm_s', data.alarma_soc);
+    setAlarmCell('sys_alarm_d', data.alarma_desequilibrio);
+    setAlarmCell('sys_alarm_b', data.alarma_bms);
     setAlarmCell('sys_alarm_c', data.alarma_comunicacion);
     setAlarmCell('sys_alarm_g', data.alarma_general);
 }
@@ -225,12 +238,16 @@ function updateBatteryTable(data) {
             <td>${(bat.potencia === undefined || bat.potencia === null) ? '-' : bat.potencia}</td>
             <td>${(bat.energia === undefined || bat.energia === null) ? '-' : bat.energia}</td>
             <td>${bat.estado || '-'}</td>
-            <td>${bat.coulomb || '-'}</td>
+            <td>${val(bat.capacidad_ah)}</td>
             <td>${(bat.cycle === undefined || bat.cycle === null) ? '-' : bat.cycle}</td>
+            <td>${val(bat.soh)}</td>
+            <td>${(bat.desequilibrio_mv === undefined || bat.desequilibrio_mv === null) ? '-' : bat.desequilibrio_mv + ' (c' + bat.celda_min + '↓ c' + bat.celda_max + '↑)'}</td>
             <td>${alarmHtml(bat.alarma_voltage)}</td>
             <td>${alarmHtml(bat.alarma_corriente)}</td>
             <td>${alarmHtml(bat.alarma_temperatura)}</td>
             <td>${alarmSocHtml(bat)}</td>
+            <td>${alarmHtml(bat.alarma_desequilibrio)}</td>
+            <td title="${esc(bat.detalle_bms || '')}">${alarmHtml(bat.alarma_bms)}</td>
             <td>${alarmHtml(bat.alarma_comunicacion)}</td>
         `;
         tbody.appendChild(row);
@@ -243,7 +260,7 @@ function cellAlarmsHtml(batId) {
     if (!al || !al.num_celdas) return '';
     const items = Object.keys(al.celdas).sort((a, b) => a - b).map(cell => {
         const c = al.celdas[cell];
-        const det = Object.keys(c).map(k => `${k}: ${c[k].estado} (${c[k].valor})`).join(', ');
+        const det = Object.keys(c).map(k => `${esc(k)}: ${esc(c[k].estado)} (${esc(c[k].valor)})`).join(', ');
         return `<li>Celda ${cell}: ${det}</li>`;
     }).join('');
     return `<div style="color: #c62828; margin-bottom: 8px;"><b>⚠ Celdas en alarma (${al.num_celdas}):</b><ul style="margin: 4px 0;">${items}</ul></div>`;

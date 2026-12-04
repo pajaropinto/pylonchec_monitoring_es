@@ -58,7 +58,7 @@ EXPOSE 61616
 VOLUME ["/app/config"]
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-    CMD wget -q -O /dev/null http://127.0.0.1:61616/login.html || exit 1
+    CMD wget -q -O /dev/null http://127.0.0.1:61616/api/health || exit 1
 
 ENTRYPOINT ["/sbin/tini", "--"]
 CMD ["./pylontech_monitor"]
