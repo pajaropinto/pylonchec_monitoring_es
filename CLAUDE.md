@@ -54,7 +54,7 @@ Cuando un dato técnico (límites, tensiones, comandos, compatibilidades, firmwa
 
 ## Versión
 
-- **Versión actual: 3.8** en el código (arrancamos en 3.1 el 2026-12-04). **Publicada y desplegada en server01: la 3.7** (la 3.8 está sin subir hasta el OK de Fernan). Se define solo en `src/version.hpp` (`APP_VERSION`); se muestra en la web (junto al título), en el log de arranque y en las etiquetas de la imagen (`INSTRUCIONES.txt` la lee de ahí).
+- **Versión actual: 3.9** en el código (arrancamos en 3.1 el 2026-12-04). **Publicada y desplegada en server01: la 3.8** (2026-12-04; la 3.9 está sin subir hasta el OK de Fernan). Se define solo en `src/version.hpp` (`APP_VERSION`); se muestra en la web (junto al título), en el log de arranque y en las etiquetas de la imagen (`INSTRUCIONES.txt` la lee de ahí).
 - **Regla de trabajo**: al terminar cada conjunto de modificaciones, subir el número (3.1 → 3.2 …) en `src/version.hpp`, anotarlo en el registro de cambios de este fichero y en el título del README. Si el cambio es grande (nueva función importante) subir el primer número; preguntar a Fernan si hay duda.
 
 ## Imagen Docker
@@ -170,3 +170,4 @@ Para que el trabajo continúe entre sesiones:
 - 2026-12-04: migración de Home Assistant terminada (ver sección "Integración con Home Assistant"); apps 3.5, 3.6 y 3.7 subidas y desplegadas.
 - 2026-12-04: revisión completa del programa (`notas/2026-12-04_revision_programa.md`) y captura real de consola `bat`/`stat`/`pwr` en `notas/consola/`. Confirmados: respuestas de otra batería aceptadas (el conversor reenvía toda la salida a todos los clientes), BAL siempre "N" (Coulomb ocupa dos campos), bloqueo de ~3 h si el broker no responde durante el descubrimiento.
 - 2026-12-04: **versión 3.8** (solo en el código): las 10 mejoras de la revisión (ver sección "Versión 3.8"). Copia previa: `../pylontech_v2.2_es_backup_20261204_antes-3.8/`.
+- 2026-12-04: 3.8 subida y desplegada (Dockhand). En real: 15 baterías, sin avisos; los módulos 6, 8 y 11–15 dan `SOH : 0` en `stat` (su firmware no lo calcula) → **versión 3.9** (solo en el código): SOH 0 se trata como "sin dato". La batería 11 tiene 1736 eventos de protección (el resto 29–35).

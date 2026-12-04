@@ -702,7 +702,8 @@ StatData parse_stat_reply(const string &reply, int expected_addr) {
   if (it == d.counters.end() || it->second < 0 || it->second > 100000) return d;
   d.cycles = (int)it->second;
   auto s = d.counters.find("SOH");
-  if (s != d.counters.end() && s->second >= 0 && s->second <= 100) d.soh = (int)s->second;
+  // SOH 0 = el firmware del módulo no lo calcula (pasa en módulos antiguos): sin dato
+  if (s != d.counters.end() && s->second >= 1 && s->second <= 100) d.soh = (int)s->second;
   d.ok = true;
   return d;
 }
