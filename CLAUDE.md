@@ -54,7 +54,7 @@ Cuando un dato técnico (límites, tensiones, comandos, compatibilidades, firmwa
 
 ## Versión
 
-- **Versión actual: 3.6** (arrancamos en 3.1 el 2026-12-04). **Publicada en Docker Hub (3.6 y latest) y desplegada en server01 el 2026-12-04.** Se define solo en `src/version.hpp` (`APP_VERSION`); se muestra en la web (junto al título), en el log de arranque y en las etiquetas de la imagen (`INSTRUCIONES.txt` la lee de ahí).
+- **Versión actual: 3.7** (arrancamos en 3.1 el 2026-12-04). **Publicada en Docker Hub (3.7 y latest) y desplegada en server01 el 2026-12-04.** Se define solo en `src/version.hpp` (`APP_VERSION`); se muestra en la web (junto al título), en el log de arranque y en las etiquetas de la imagen (`INSTRUCIONES.txt` la lee de ahí).
 - **Regla de trabajo**: al terminar cada conjunto de modificaciones, subir el número (3.1 → 3.2 …) en `src/version.hpp`, anotarlo en el registro de cambios de este fichero y en el título del README. Si el cambio es grande (nueva función importante) subir el primer número; preguntar a Fernan si hay duda.
 
 ## Imagen Docker
@@ -149,3 +149,4 @@ Para que el trabajo continúe entre sesiones:
 - 2026-12-04: 3.4 construida, subida (3.4 y latest) y redesplegada en server01. Comprobado por el registro en Dockhand: arranca como v3.4, descubrimiento publicado, ciclos verificados batería a batería, MQTT sin errores y 0 avisos. Desde ahora Claude ya no puede entrar en la web de server01: Fernan cambió la contraseña de `admin` (admin/admin falla); la comprobación se hace por el registro de Dockhand.
 - 2026-12-04: **versión 3.5**: `potencia` y `energia` por batería y del sistema (necesarias para la migración de Home Assistant desde Node-RED).
 - 2026-12-04: **versión 3.6**: sensor "Celdas" por batería (`sensor.pylontech_bateria_NN_celdas`) con los datos completos de las 15 celdas en sus atributos (para las tablas de celdas de HA). **Excluir del recorder** `sensor.pylontech_bateria_*_celdas`.
+- 2026-12-04: **versión 3.7**: el descubrimiento de Home Assistant y `BASE/ciclos` se publican con **QoS 1** (esperan el PUBACK) y hasta 3 reintentos; con QoS 0 se perdían 1-2 de los ~700 mensajes de descubrimiento en cada arranque (faltaban sensores "Celdas").

@@ -742,8 +742,10 @@ static bool mqtt_recv_exact(int fd, unsigned char *buf, size_t n) {
   return true;
 }
 
+// qos1 = true: espera la confirmación (PUBACK) del broker; se usa para el
+// descubrimiento de Home Assistant, donde no se puede perder ningún mensaje.
 bool mqtt_publish(const string &topic, const string &payload,
-                  bool retain = false) {
+                  bool retain = false, bool qos1 = false) {
   int fd = socket(AF_INET, SOCK_STREAM, 0);
   if (fd < 0)
     return false;
@@ -815,13 +817,18 @@ bool mqtt_publish(const string &topic, const string &payload,
   pkt += vh;
   pkt += pl;
 
-  // PUBLISH (QoS 0, sin retener) + DISCONNECT
+  // PUBLISH (QoS 0 o 1) + DISCONNECT
   string body;
   mqtt_put_str(body, topic);
+  if (qos1) {
+    body += (char)0x00; // identificador de paquete 1
+    body += (char)0x01;
+  }
   body += payload;
-  pkt += (char)(retain ? 0x31 : 0x30);
+  pkt += (char)((qos1 ? 0x32 : 0x30) | (retain ? 0x01 : 0x00));
   mqtt_put_len(pkt, body.size());
   pkt += body;
+  size_t publish_end = pkt.size();
   pkt += (char)0xE0;
   pkt += (char)0x00;
 
@@ -838,9 +845,20 @@ bool mqtt_publish(const string &topic, const string &payload,
   if (ok)
     ok = mqtt_recv_exact(fd, ack, 4) && ack[0] == 0x20 && ack[3] == 0x00;
   if (ok) {
-    size_t rest = pkt.size() - connect_len;
+    size_t rest = publish_end - connect_len;
     ok = send(fd, pkt.data() + connect_len, rest, MSG_NOSIGNAL) ==
          (ssize_t)rest;
+  }
+  if (ok && qos1) {
+    unsigned char pub_ack[4];
+    ok = mqtt_recv_exact(fd, pub_ack, 4) && pub_ack[0] == 0x40 &&
+         pub_ack[1] == 0x02 && pub_ack[2] == 0x00 && pub_ack[3] == 0x01;
+  }
+  if (ok) {
+    string bye;
+    bye += (char)0xE0;
+    bye += (char)0x00;
+    send(fd, bye.data(), bye.size(), MSG_NOSIGNAL);
   }
   close(fd);
   return ok;
@@ -1216,7 +1234,10 @@ static bool discovery_put(const string &component, const string &objid,
                           const json &cfg) {
   string topic = g_config.mqtt_discovery_prefix + "/" + component + "/" + NODE +
                  "/" + objid + "/config";
-  return mqtt_publish(topic, cfg.is_null() ? "" : cfg.dump(), true);
+  string payload = cfg.is_null() ? "" : cfg.dump();
+  for (int intento = 0; intento < 3; ++intento)
+    if (mqtt_publish(topic, payload, true, true)) return true;
+  return false;
 }
 
 static json device_json(const string &ident, const string &name,
@@ -1474,7 +1495,7 @@ static bool publish_ciclos() {
                   {"maximo", c["maximo"]},
                   {"pendientes", c["pendientes"]},
                   {"verificado", buf}};
-  return mqtt_publish(topic_of("ciclos"), payload.dump(), true);
+  return mqtt_publish(topic_of("ciclos"), payload.dump(), true, true);
 }
 
 static void resize_batteries(int n) {
