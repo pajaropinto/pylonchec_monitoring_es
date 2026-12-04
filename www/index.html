@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Monitor Pylontech</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="auth.js"></script>
+    <script src="mqtt.min.js"></script>
+</head>
+
+<body>
+    <div class="container">
+        <h1>🔋 Monitor Pylontech <small id="appVersion" style="font-size: 14px; color: #888;"></small></h1>
+        <div style="text-align: right; margin-bottom: 8px;">
+            <span id="currentUserName"></span>
+            <button onclick="logout()">Salir</button>
+        </div>
+        <div id="defaultPwWarning" style="display: none; background: #fff3cd; border: 1px solid #ffc107; padding: 8px; border-radius: 6px; margin-bottom: 10px;">
+            ⚠️ Estás usando la contraseña por defecto (admin/admin). Cámbiala en la pestaña Usuarios.
+        </div>
+
+        <!-- Pestañas -->
+        <div class="tabs">
+            <button class="tab-button active" onclick="openTab(event, 'tab1')">📊 Totales</button>
+            <button class="tab-button" onclick="openTab(event, 'tab2')">🔋 Baterías</button>
+            <button class="tab-button admin-only" style="display: none;" onclick="openTab(event, 'tab3')">⚙️ Configuración</button>
+            <button class="tab-button" onclick="openTab(event, 'tab5')">👥 Usuarios</button>
+        </div>
+
+        <!-- Pestaña 1: Totales -->
+        <div id="tab1" class="tab-content" style="display: block;">
+            <h2>📊 Totales del Sistema</h2>
+            <div id="mqttStatus" class="status-indicator"></div>
+
+            <table id="systemTable" class="data-table">
+                <thead>
+                    <tr>
+                        <th>Voltaje (V)</th>
+                        <th>Corriente (A)</th>
+                        <th>Temperatura (°C)</th>
+                        <th>SOC (%)</th>
+                        <th>Estado</th>
+                        <th>Coulomb (Ah)</th>
+                        <th>Ciclos</th>
+                        <th>Alarma voltaje</th>
+                        <th>Alarma corriente</th>
+                        <th>Alarma temperatura</th>
+                        <th>Alarma general</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td id="sys_voltage">-</td>
+                        <td id="sys_current">-</td>
+                        <td id="sys_temp">-</td>
+                        <td id="sys_soc">-</td>
+                        <td id="sys_status">-</td>
+                        <td id="sys_coulomb">-</td>
+                        <td id="sys_cycle">-</td>
+                        <td id="sys_alarm_v">-</td>
+                        <td id="sys_alarm_i">-</td>
+                        <td id="sys_alarm_t">-</td>
+                        <td id="sys_alarm_g">-</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <h2>🔋 Totales por Batería</h2>
+            <table id="batteryTable" class="data-table">
+                <thead>
+                    <tr>
+                        <th>Batería</th>
+                        <th>Voltaje (V)</th>
+                        <th>Corriente (A)</th>
+                        <th>Temperatura (°C)</th>
+                        <th>SOC (%)</th>
+                        <th>Estado</th>
+                        <th>Coulomb (Ah)</th>
+                        <th>Ciclos</th>
+                        <th>Alarma V</th>
+                        <th>Alarma I</th>
+                        <th>Alarma T</th>
+                    </tr>
+                </thead>
+                <tbody id="batteryTableBody">
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Pestaña 2: Baterías -->
+        <div id="tab2" class="tab-content" style="display: none;">
+            <h2>🔋 Datos por Batería</h2>
+            <div id="batteriesContainer">
+                <p>Cargando datos de baterías...</p>
+            </div>
+        </div>
+
+        <!-- Pestaña 3: Configuración -->
+        <div id="tab3" class="tab-content admin-only" style="display: none;">
+            <h2>⚙️ Configuración del Sistema</h2>
+
+            <div class="config-section">
+                <div class="config-group">
+                    <label for="num_batteries">Número de baterías instaladas (1-16):</label>
+                    <input type="number" id="num_batteries" min="1" max="16">
+                </div>
+
+                <div class="config-group">
+                    <label for="delay_between_batteries">Retardo entre baterías (ms):</label>
+                    <input type="number" id="delay_between_batteries" min="100">
+                </div>
+
+                <div class="config-group">
+                    <label for="delay_between_cycle_battery">Duración ciclo BAT (min):</label>
+                    <input type="number" id="delay_between_cycle_battery" min="1">
+                </div>
+
+                <div class="config-group">
+                    <label for="battery_tcp_ip">IP del interface TCP/Serial:</label>
+                    <input type="text" id="battery_tcp_ip" placeholder="10.0.0.234">
+                </div>
+
+                <div class="config-group">
+                    <label for="battery_tcp_port">Puerto del interface TCP/Serial:</label>
+                    <input type="number" id="battery_tcp_port" min="1" max="65535">
+                </div>
+
+                <div class="config-group">
+                    <label for="mqtt_broker_ip">IP del Broker MQTT:</label>
+                    <input type="text" id="mqtt_broker_ip" placeholder="10.0.0.250">
+                </div>
+
+                <div class="config-group">
+                    <label for="mqtt_broker_port">Puerto MQTT:</label>
+                    <input type="number" id="mqtt_broker_port" min="1" max="65535">
+                </div>
+
+                <div class="config-group">
+                    <label for="mqtt_broker_ws_port">Puerto WebSocket MQTT:</label>
+                    <input type="number" id="mqtt_broker_ws_port" min="1" max="65535">
+                </div>
+
+                <div class="config-group">
+                    <label for="mqtt_topic_base">Topic base de los datos:</label>
+                    <input type="text" id="mqtt_topic_base" placeholder="homeassistant/pylon">
+                </div>
+
+                <div class="config-group">
+                    <label for="mqtt_discovery">Autodescubrimiento Home Assistant:</label>
+                    <input type="checkbox" id="mqtt_discovery">
+                </div>
+
+                <div class="config-group">
+                    <label for="mqtt_discovery_prefix">Prefijo de autodescubrimiento:</label>
+                    <input type="text" id="mqtt_discovery_prefix" placeholder="homeassistant">
+                </div>
+
+                <div class="config-group">
+                    <label for="mqtt_discovery_celdas">Autodescubrir también las celdas:</label>
+                    <input type="checkbox" id="mqtt_discovery_celdas">
+                </div>
+
+                <div class="config-group">
+                    <label for="mqtt_user">Usuario MQTT:</label>
+                    <input type="text" id="mqtt_user">
+                </div>
+
+                <div class="config-group">
+                    <label for="mqtt_password">Contraseña MQTT:</label>
+                    <input type="password" id="mqtt_password">
+                </div>
+
+                <div class="button-group">
+                    <button id="loadConfigBtn">Cargar</button>
+                    <button id="saveConfigBtn">Salvar</button>
+                </div>
+
+                <div id="configStatus"></div>
+            </div>
+        </div>
+        <!-- Pestaña 5: Usuarios (solo admin) -->
+        <div id="tab5" class="tab-content" style="display: none;">
+            <h2>👥 Usuarios</h2>
+            <h3>Cambiar mi contraseña</h3>
+            <form id="passwordForm" class="config-section">
+                <div class="config-group">
+                    <label for="old_password">Contraseña actual:</label>
+                    <input type="password" id="old_password" autocomplete="current-password" required>
+                </div>
+                <div class="config-group">
+                    <label for="new_password">Contraseña nueva (mín. 4 caracteres):</label>
+                    <input type="password" id="new_password" autocomplete="new-password" required>
+                </div>
+                <div class="config-group">
+                    <label for="new_password2">Repetir contraseña nueva:</label>
+                    <input type="password" id="new_password2" autocomplete="new-password" required>
+                </div>
+                <div class="button-group"><button type="submit">Cambiar contraseña</button></div>
+                <div id="passwordStatus"></div>
+            </form>
+
+            <div class="admin-only" style="display: none;">
+            <table class="data-table">
+                <thead><tr><th>Usuario</th><th>Categoría</th><th>Acciones</th></tr></thead>
+                <tbody id="usersTableBody"></tbody>
+            </table>
+            <h3>Añadir o modificar usuario</h3>
+            <form id="userForm" class="config-section">
+                <div class="config-group">
+                    <label for="user_name">Usuario:</label>
+                    <input type="text" id="user_name" maxlength="32" required>
+                </div>
+                <div class="config-group">
+                    <label for="user_role">Categoría:</label>
+                    <select id="user_role">
+                        <option value="user">user (solo ver)</option>
+                        <option value="admin">admin (todo)</option>
+                    </select>
+                </div>
+                <div class="config-group">
+                    <label for="user_password">Contraseña:</label>
+                    <input type="password" id="user_password" autocomplete="new-password">
+                </div>
+                <div class="button-group"><button type="submit">Guardar usuario</button></div>
+                <div id="usersStatus"></div>
+            </form>
+            </div>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+    <script src="users.js"></script>
+</body>
+
+</html>

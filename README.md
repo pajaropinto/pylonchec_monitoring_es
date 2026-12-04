@@ -1,0 +1,109 @@
+# Monitor Pylontech (ES) — versión 3.1
+
+Monitorización de **baterías de litio de baja tensión Pylontech** (US2000/US3000/US5000 y similares) a través de su **puerto de consola**, con publicación en **MQTT**, **autodescubrimiento de Home Assistant** y una **web propia con control de usuarios**. Todo en un único contenedor Docker pequeño (Alpine + C++).
+
+## Qué hace
+
+1. **Lee** las baterías por la consola, a través de un conversor TCP/serie, con comandos de solo lectura: `stat N` (ciclos de carga) y `bat N` (tabla de 15 celdas: tensión, corriente, temperatura, estados, SOC, coulomb y balanceo). Interroga solo el número de baterías configurado (1–16).
+2. **Calcula** por batería y para todo el sistema: tensión, corriente y temperatura medias, SOC, capacidad, ciclos, estado (Cargando / Descargando / Inactiva) y **alarmas** de voltaje, corriente y temperatura.
+3. **Publica** todo en MQTT (topic base configurable) y **crea automáticamente las entidades en Home Assistant**.
+4. **Muestra** los datos en una web (puerto 61616) con acceso por usuario y contraseña.
+
+```
+Baterías ── consola RS232 ── conversor TCP/serie ──► Monitor Pylontech ──► Broker MQTT ──► Home Assistant
+                                                           │                    │
+                                                           └── Web :61616 ◄─────┘ (WebSocket)
+```
+
+## Requisitos
+
+- Baterías Pylontech con puerto de consola accesible y un **conversor TCP/serie** (modo servidor TCP, con los parámetros serie de la consola de tu modelo) en la red.
+- Un **broker MQTT** (p. ej. Mosquitto) accesible desde el contenedor. Para ver datos en directo en la web, el broker debe tener activado el listener **WebSocket** (por defecto 9001).
+- Docker.
+
+## Instalación con Docker
+
+```bash
+mkdir -p /ruta/config
+docker run -d \
+  --name pylontech-monitor \
+  --restart unless-stopped \
+  -p 61616:61616 \
+  -v /ruta/config:/app/config \
+  pajaropinto/pylontech_monitor_es:latest
+```
+
+O con Docker Compose, usando [dockercompose/docker-compose.yml](dockercompose/docker-compose.yml) (stack del servidor, red `homeassistant`, IP fija). Los comandos de compilación, publicación y actualización están en [INSTRUCIONES.txt](INSTRUCIONES.txt).
+
+La primera vez se crea `config/app_config.json` con valores por defecto; edítalo (o usa la pestaña **Configuración** de la web) con la IP y puerto del conversor y los datos del broker.
+
+## Acceso web y usuarios
+
+Abre `http://[servidor]:61616`. Usuario y contraseña iniciales: **`admin` / `admin`** (la web avisa de que debes cambiarla).
+
+| Categoría | Puede |
+|---|---|
+| `admin` | Ver Totales y Baterías, cambiar la configuración y gestionar usuarios |
+| `user` | Ver Totales y Baterías y cambiar su propia contraseña |
+
+- Los usuarios se guardan en `config/users.json` con la contraseña cifrada (PBKDF2-SHA256 con sal).
+- El usuario `admin` por defecto se puede eliminar, siempre que quede otro administrador.
+- Tras 5 intentos fallidos con un usuario, ese usuario queda bloqueado 30 segundos. La sesión dura 8 horas.
+- Si pierdes el acceso: para el contenedor, borra `config/users.json` y arranca; vuelve `admin` / `admin`.
+- La web va por HTTP sin cifrar (pensada para red local). El login protege la aplicación, no el broker MQTT.
+
+## Configuración (`config/app_config.json`)
+
+| Parámetro | Por defecto | Descripción |
+|---|---|---|
+| `num_batteries` | 15 | Baterías instaladas (1–16). Se aplica en caliente |
+| `battery_tcp_ip` / `battery_tcp_port` | — | Conversor TCP/serie de la consola |
+| `delay_between_batteries` | 2000 | Pausa entre baterías (ms, mínimo 100) |
+| `delay_between_cycle_battery` | 5 | Minutos que se repite la lectura `bat` antes de volver a leer los ciclos |
+| `mqtt_broker_ip` / `mqtt_broker_port` | — / 1883 | Broker MQTT |
+| `mqtt_broker_ws_port` | 9001 | Puerto WebSocket del broker (lo usa la web) |
+| `mqtt_user` / `mqtt_password` | vacío | Credenciales MQTT (vacío = sin autenticación) |
+| `mqtt_topic_base` | `homeassistant/pylon` | Topic base de todos los datos |
+| `mqtt_discovery` | `true` | Publicar autodescubrimiento de Home Assistant |
+| `mqtt_discovery_prefix` | `homeassistant` | Prefijo de descubrimiento de Home Assistant |
+| `mqtt_discovery_celdas` | `false` | Añadir también voltaje y temperatura de cada celda (≈450 entidades) |
+
+La contraseña MQTT nunca sale del servidor: la web no la muestra y, si se deja vacía al guardar, se conserva la actual.
+
+## Datos publicados en MQTT
+
+Con `BASE` = `mqtt_topic_base`:
+
+| Topic | Contenido |
+|---|---|
+| `BASE/total_system` | Totales: `voltage` (media), `corriente` (suma), `temperatura`, `soc`, `estado`, `coulomb`, `cycle` (máx.) y alarmas |
+| `BASE/total_battery` | Un objeto `battery_N` por batería con los mismos valores y sus alarmas |
+| `BASE/batNN` | Las 15 celdas de la batería NN con todos sus valores y estados |
+| `BASE/batNN/alarmas` | Solo existe mientras haya celdas en alarma (ver abajo) |
+
+### Alarmas
+
+- Una celda está en alarma de un tipo (voltaje, corriente o temperatura) si su estado no es `Normal`.
+- **Sistema** (`total_system`): `alarma_voltage`, `alarma_corriente`, `alarma_temperatura` y `alarma_general`. Valen `OK` si ninguna batería tiene alarma de ese tipo y `ALARMA` si alguna la tiene.
+- **Batería** (`total_battery`): `alarma_voltage`, `alarma_corriente` y `alarma_temperatura` de cada batería (`OK` / `ALARMA`).
+- **Celda** (`BASE/batNN/alarmas`): solo se publica si hay alguna; indica las celdas y los parámetros en alarma con su estado y valor, p. ej.
+  `{"num_celdas":1,"celdas":{"3":{"voltage":{"estado":"High","valor":3.62}}}}`.
+  Cuando se despeja, se envía una vez `{"num_celdas":0,"celdas":{}}`.
+
+## Autodescubrimiento de Home Assistant
+
+Con `mqtt_discovery` activo se publican (con retención) las entidades:
+
+- Dispositivo **Pylontech Sistema**: voltaje, corriente, temperatura, SOC, capacidad, ciclos, estado y alarmas (voltaje, corriente, temperatura y general).
+- Un dispositivo **Pylontech Batería NN** por batería: los mismos valores, sus tres alarmas y "Celdas en alarma" (el detalle va en los atributos).
+- Opcional (`mqtt_discovery_celdas`): voltaje y temperatura de cada celda.
+
+Se vuelve a publicar al arrancar y al cambiar el prefijo, el topic base, el número de baterías o la opción de celdas. Si bajas el número de baterías, las entidades que sobran se eliminan solas.
+
+## Estructura del proyecto
+
+Ver [extructura.txt](extructura.txt). Resumen: `src/` (C++), `www/` (web), `config/` (configuración y usuarios), `dockercompose/` (despliegue), `notas/` (análisis y capturas de consola).
+
+## Licencia
+
+MIT — ver [LICENSE.txt](LICENSE.txt).

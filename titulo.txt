@@ -1,0 +1,1 @@
+Monitor de baterías Pylontech por consola (TCP/serie) con publicación MQTT, autodescubrimiento de Home Assistant y web con control de usuarios (versión en español)

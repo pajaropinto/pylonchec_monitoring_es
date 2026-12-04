@@ -1,0 +1,28 @@
+pylontech_v2.2_es/
+├── CLAUDE.md               ← instrucciones y memoria de trabajo para Claude Code
+├── README.md               ← documentación del proyecto
+├── INSTRUCIONES.txt        ← comandos de compilación, despliegue y publicación
+├── titulo.txt              ← título/descripción corta (Docker Hub)
+├── LICENSE.txt
+├── Dockerfile              ← imagen multi-etapa (Alpine, C++ estático)
+├── .dockerignore
+├── src/
+│   ├── main.cpp            ← lectura de baterías, alarmas, MQTT, autodescubrimiento y servidor web
+│   ├── version.hpp         ← número de versión (único sitio donde se cambia)
+│   ├── auth.hpp            ← usuarios, contraseñas (PBKDF2) y sesiones
+│   └── json.hpp            ← nlohmann/json (en la imagen se descarga al compilar)
+├── www/
+│   ├── index.html          ← web: Totales, Baterías, Configuración y Usuarios
+│   ├── script.js           ← lógica de Totales/Baterías/Configuración (MQTT por WebSocket)
+│   ├── users.js            ← pestaña Usuarios (cambio de contraseña y gestión)
+│   ├── auth.js             ← control de sesión (redirige al acceso si caduca)
+│   ├── login.html / login.js ← pantalla de acceso
+│   ├── style.css
+│   └── mqtt.min.js         ← cliente MQTT (mqtt.js 4.3.2), servido en local
+├── config/
+│   ├── app_config.json     ← configuración (se crea con valores por defecto si falta)
+│   └── users.json          ← usuarios (se crea solo: admin/admin; no se sube a la imagen)
+├── dockercompose/
+│   └── docker-compose.yml  ← despliegue en server01
+├── logs/                   ← app.log (de pruebas)
+└── notas/                  ← análisis y respuestas reales de consola (ver notas/README.md)

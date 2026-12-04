@@ -1,0 +1,48 @@
+// MONITOR PYLONTECH — COMPILAR, PROBAR Y DESPLEGAR //
+
+// Imagen en Docker Hub: pajaropinto/pylontech_monitor_es
+// Etiquetas: la versión y latest. La versión se define SOLO en src/version.hpp
+// (APP_VERSION); se muestra en la web y en el log. Para ponerla en una variable:
+V=$(sed -n 's/.*APP_VERSION "\(.*\)".*/\1/p' src/version.hpp); echo $V
+
+// COMPILAR Y PROBAR LA IMAGEN EN LOCAL (sin subirla) //
+docker build --no-cache -t pajaropinto/pylontech_monitor_es:$V -t pajaropinto/pylontech_monitor_es:latest .
+
+docker run -d \
+  --name pylontech-monitor \
+  -p 61616:61616 \
+  -v $(pwd)/config:/app/config \
+  pajaropinto/pylontech_monitor_es:$V
+
+// Web: http://localhost:61616  (usuario y contraseña iniciales: admin / admin)
+// Ver el registro:        docker logs -f pylontech-monitor
+// Parar y borrar:         docker rm -f pylontech-monitor
+
+// SUBIR LA IMAGEN A DOCKER HUB //
+docker login
+docker push pajaropinto/pylontech_monitor_es:$V
+docker push pajaropinto/pylontech_monitor_es:latest
+
+// EN EL SERVIDOR (server01): ACTUALIZAR / ARRANCAR //
+// Se usa dockercompose/docker-compose.yml (stack gestionado con Dockhand):
+docker compose pull
+docker compose up -d
+// Las carpetas del servidor son /main/storage/docker/pylontech_monitor/config (configuración y usuarios)
+// y /main/storage/docker/pylontech_monitor/log. Antes de la primera vez, poner en
+// config/app_config.json la IP/puerto del conversor TCP/serie y los datos del broker MQTT.
+
+// COMPILAR SIN DOCKER (desarrollo) //
+// Hacen falta g++ (C++17), json.hpp y mongoose.h/mongoose.c dentro de src/ (la imagen los descarga sola):
+//   curl -L https://github.com/nlohmann/json/releases/download/v3.11.3/json.hpp -o src/json.hpp
+//   curl -L https://raw.githubusercontent.com/cesanta/mongoose/master/mongoose.h -o src/mongoose.h
+//   curl -L https://raw.githubusercontent.com/cesanta/mongoose/master/mongoose.c -o src/mongoose.c
+g++ -std=c++17 -O2 -pthread src/main.cpp src/mongoose.c -o pylontech_monitor
+// Se ejecuta desde una carpeta que contenga config/ y www/:  ./pylontech_monitor
+
+// COMPROBAR LAS BATERÍAS A MANO //
+//   nc -vz IP_DEL_CONVERSOR PUERTO                  → comprueba que el conversor TCP/serie responde
+//   mosquitto_sub -h IP_BROKER -u USUARIO -P CLAVE -t 'homeassistant/pylon/#' -v   → ver lo que se publica
+//   mosquitto_sub -h IP_BROKER -u USUARIO -P CLAVE -t 'homeassistant/#' -v         → incluye el autodescubrimiento
+
+// SI SE PIERDE EL ACCESO DE ADMINISTRADOR //
+// Parar el contenedor, borrar config/users.json y arrancar: vuelve a crearse admin / admin.
