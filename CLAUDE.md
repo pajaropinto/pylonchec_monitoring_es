@@ -54,7 +54,7 @@ Cuando un dato técnico (límites, tensiones, comandos, compatibilidades, firmwa
 
 ## Versión
 
-- **Versión actual: 3.2** en el código (arrancamos en 3.1 el 2026-12-04; la 3.2 corrige el bucle de peticiones de la web). **En Docker Hub y en server01 sigue la 3.1**: la 3.2 está sin construir/subir. Se define solo en `src/version.hpp` (`APP_VERSION`); se muestra en la web (junto al título), en el log de arranque y en las etiquetas de la imagen (`INSTRUCIONES.txt` la lee de ahí).
+- **Versión actual: 3.2** en el código (arrancamos en 3.1 el 2026-12-04; la 3.2 corrige el bucle de peticiones de la web). **Publicada en Docker Hub (3.2 y latest) y desplegada en server01 el 2026-12-04.** Se define solo en `src/version.hpp` (`APP_VERSION`); se muestra en la web (junto al título), en el log de arranque y en las etiquetas de la imagen (`INSTRUCIONES.txt` la lee de ahí).
 - **Regla de trabajo**: al terminar cada conjunto de modificaciones, subir el número (3.1 → 3.2 …) en `src/version.hpp`, anotarlo en el registro de cambios de este fichero y en el título del README. Si el cambio es grande (nueva función importante) subir el primer número; preguntar a Fernan si hay duda.
 
 ## Imagen Docker
@@ -62,13 +62,14 @@ Cuando un dato técnico (límites, tensiones, comandos, compatibilidades, firmwa
 - Alpine 3.22, multi-etapa, binario C++ **estático**; **x86-64 y ARM64** (RPI). Todo el código y las librerías (json.hpp 3.11.3, mongoose 7.24) están en el proyecto: la compilación no descarga nada salvo paquetes de Alpine (ver `src/LIBRERIAS.txt`).
 - Incluye `sudo`, `nano`, `bash`, `curl`, `jq`, `htop`, `ping`, `dig`, `nc`, `mosquitto_sub` y el comando `apt` (`docker/apt`, traduce a `apk`). Volumen `/app/config`; `HEALTHCHECK` sobre `/login.html`; ~35 MB.
 - **Construir, probar y subir**: `sh docker/build_and_push.sh` (versión leída de `src/version.hpp`; etiquetas `pajaropinto/pylontech_monitor_es:<versión>` y `:latest`). `--no-push` solo construye y prueba. La subida usa QEMU (`tonistiigi/binfmt`, queda registrado hasta reiniciar) y buildx `pylontech-multiarch`. Docker ya tiene sesión de Docker Hub de `pajaropinto` en este equipo.
-- **Publicada el 2026-12-04: 3.1 y latest** (digest `sha256:ad40dae9…`, plataformas linux/amd64 y linux/arm64). Probada: contenedor healthy, herramientas, config/usuarios creados en el volumen, acceso admin/admin; la ARM64 arranca bajo emulación.
+- **Publicadas el 2026-12-04: 3.1 y 3.2 (latest = 3.2)**; digest de la 3.1 (digest `sha256:ad40dae9…`, plataformas linux/amd64 y linux/arm64). Probada: contenedor healthy, herramientas, config/usuarios creados en el volumen, acceso admin/admin; la ARM64 arranca bajo emulación.
 
 ## Despliegue en server01
 
 - Stack `pylontech-monitor` en Dockhand (`https://dockhand.fernanortega.com`, también `http://10.0.0.250:3685` es el panel Dashma de enlaces; la sesión la inicia Fernan en Chrome), compose en `/main/storage/docker/dockhand/data/stacks/Ho_oponopono/pylontech-monitor/compose.yaml` (copia en `dockercompose/docker-compose.yml`). Editar el YAML en Dockhand: es CodeMirror 6; se puede reemplazar el texto pegándolo con un evento `paste` desde JavaScript.
 - Config y usuarios en `/main/storage/docker/pylontech_monitor/config/` (la carpeta es de root: Claude no puede escribir por SSH; se configura desde la web). Por SSH como `claude` no hay acceso al socket de Docker.
-- **2026-12-04: desplegada la 3.1** (imagen `pajaropinto/pylontech_monitor_es:latest`, IP 172.100.0.85, puerto 61616). Arrancó con configuración por defecto (sin usuario/contraseña MQTT); el broker (10.0.0.250:1883) no admite conexiones anónimas.
+- Redeploy: en Dockhand > Stacks > icono Redeploy del stack (con "Pull images", el compose lleva `pull_policy: always`) — se hizo para pasar a la 3.2.
+- **2026-12-04: desplegada la 3.1** (luego la 3.2) (imagen `pajaropinto/pylontech_monitor_es:latest`, IP 172.100.0.85, puerto 61616). Arrancó con configuración por defecto (sin usuario/contraseña MQTT); el broker (10.0.0.250:1883) no admite conexiones anónimas.
 
 ## Web: datos en vivo (3.2)
 
@@ -122,4 +123,4 @@ Para que el trabajo continúe entre sesiones:
 - 2026-12-04: fijada la versión de partida **3.1** (`src/version.hpp`).
 - 2026-12-04: imagen Docker autosuficiente (librerías incluidas), con sudo/nano/apt, multi-arquitectura; publicada 3.1 y latest en Docker Hub. Script `docker/build_and_push.sh`.
 - 2026-12-04: stack `pylontech-monitor` de Dockhand actualizado y redesplegado con la imagen 3.1 (compose nuevo, volumen `/app/config`).
-- 2026-12-04: **versión 3.2** (solo en el código, pendiente de construir/subir/desplegar): la web deja de usar MQTT/WebSocket, `/api/data`, log de Mongoose reducido, parámetro `mqtt_broker_ws_port` eliminado. Probada en local con broker y batería simulados y en el navegador.
+- 2026-12-04: **versión 3.2** (construida, subida a Docker Hub como 3.2 y latest, y redesplegada en server01 con Redeploy en Dockhand): la web deja de usar MQTT/WebSocket, `/api/data`, log de Mongoose reducido, parámetro `mqtt_broker_ws_port` eliminado. Probada en local con broker y batería simulados y en el navegador.
