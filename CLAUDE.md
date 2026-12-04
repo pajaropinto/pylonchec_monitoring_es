@@ -54,7 +54,7 @@ Cuando un dato técnico (límites, tensiones, comandos, compatibilidades, firmwa
 
 ## Versión
 
-- **Versión actual: 3.3** en el código (arrancamos en 3.1 el 2026-12-04). **Publicada y desplegada en server01: la 3.2** (3.3 solo en el código, sin construir/subir). Se define solo en `src/version.hpp` (`APP_VERSION`); se muestra en la web (junto al título), en el log de arranque y en las etiquetas de la imagen (`INSTRUCIONES.txt` la lee de ahí).
+- **Versión actual: 3.3** (arrancamos en 3.1 el 2026-12-04). **Publicada en Docker Hub (3.3 y latest) y desplegada en server01 el 2026-12-04.** Se define solo en `src/version.hpp` (`APP_VERSION`); se muestra en la web (junto al título), en el log de arranque y en las etiquetas de la imagen (`INSTRUCIONES.txt` la lee de ahí).
 - **Regla de trabajo**: al terminar cada conjunto de modificaciones, subir el número (3.1 → 3.2 …) en `src/version.hpp`, anotarlo en el registro de cambios de este fichero y en el título del README. Si el cambio es grande (nueva función importante) subir el primer número; preguntar a Fernan si hay duda.
 
 ## Imagen Docker
@@ -132,3 +132,4 @@ Para que el trabajo continúe entre sesiones:
 - 2026-12-04: stack `pylontech-monitor` de Dockhand actualizado y redesplegado con la imagen 3.1 (compose nuevo, volumen `/app/config`).
 - 2026-12-04: **versión 3.2** (construida, subida a Docker Hub como 3.2 y latest, y redesplegada en server01 con Redeploy en Dockhand): la web deja de usar MQTT/WebSocket, `/api/data`, log de Mongoose reducido, parámetro `mqtt_broker_ws_port` eliminado. Probada en local con broker y batería simulados y en el navegador.
 - 2026-12-04: **versión 3.3** (solo en el código): lectura de ciclos cada 12 h con doble verificación y bloqueo hasta tenerlos todos, topic `BASE/ciclos`, alarma de SOC con umbral configurable, columnas de alarma de SOC en la web, parámetros `cycles_interval_hours` y `soc_alarm_threshold`. Probada con broker y baterías simulados (respuestas corruptas incluidas) y en navegador. Copia previa: `../pylontech_v2.2_es_backup_20261204_antes-3.3/`.
+- 2026-12-04: 3.3 con SOC por **mediana**, publicada (3.3 y latest) y redesplegada en server01. Comprobado en real: MQTT publica sin errores (Fernan ya había puesto las credenciales), ciclos verificados en ~3 min (máximo 500), 15 baterías leídas. Con umbral 5 la alarma de SOC marcó 5 baterías (9, 10, 13, 14, 15, entre +5,6 y +12,9 puntos sobre la mediana ~61 %) mientras cargaban a ~15 A: valorar subir `soc_alarm_threshold`. En el log aparece un login fallido del usuario "torr" (no existe).
