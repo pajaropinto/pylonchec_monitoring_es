@@ -71,6 +71,13 @@ Cuando un dato técnico (límites, tensiones, comandos, compatibilidades, firmwa
 - Redeploy: en Dockhand > Stacks > icono Redeploy del stack (con "Pull images", el compose lleva `pull_policy: always`) — se hizo para pasar a la 3.2.
 - **2026-12-04: desplegada la 3.1** (luego la 3.2) (imagen `pajaropinto/pylontech_monitor_es:latest`, IP 172.100.0.85, puerto 61616). Arrancó con configuración por defecto (sin usuario/contraseña MQTT); el broker (10.0.0.250:1883) no admite conexiones anónimas.
 
+## Integración con Home Assistant (migración 2026-12-04)
+
+- HA usa las entidades de esta app (no las de Node-RED). Detalle, mapeo antiguo→nuevo, scripts y qué ficheros se tocaron: `/mnt/internal/proyectos/la_malla_108/informatica/homeassistant_admin/propuestas/migracion_pylontech/` y su `changelog`. Redeploy de la app: Dockhand (Redeploy) o, si no hay sesión, `sudo -n docker compose -p pylontech-monitor -f /main/storage/docker/dockhand/data/stacks/Ho_oponopono/pylontech-monitor/compose.yaml up -d --pull always` por SSH como `claude`.
+- Al reiniciar la app se republican ~770 mensajes de descubrimiento (QoS 1 desde la 3.7); cualquier cambio de nombres de entidades rompe automatizaciones/paneles de HA (revisar el mapeo antes).
+- Historial: las estadísticas de PostgreSQL y las series de InfluxDB de las entidades antiguas se copiaron a las nuevas (ver changelog de HA). El historial se pierde si se cambian los `entity_id` nuevos.
+- Las nuevas entidades usan nombre de dispositivo + nombre de entidad (`sensor.pylontech_bateria_01_voltaje`, `sensor.pylontech_sistema_energia_almacenada`...).
+
 ## Potencia y energía (3.5)
 
 - `potencia` (W, **+ = carga**, = tensión × corriente; sistema = tensión media × corriente total, igual que la antigua `pylontech_prop_potencia_baterias`) y `energia` (kWh almacenados = tensión × capacidad restante del módulo; sistema = suma). Por batería y en `total_system`; entidades "Potencia" y "Energía almacenada" (`device_class: energy_storage`).
@@ -150,3 +157,4 @@ Para que el trabajo continúe entre sesiones:
 - 2026-12-04: **versión 3.5**: `potencia` y `energia` por batería y del sistema (necesarias para la migración de Home Assistant desde Node-RED).
 - 2026-12-04: **versión 3.6**: sensor "Celdas" por batería (`sensor.pylontech_bateria_NN_celdas`) con los datos completos de las 15 celdas en sus atributos (para las tablas de celdas de HA). **Excluir del recorder** `sensor.pylontech_bateria_*_celdas`.
 - 2026-12-04: **versión 3.7**: el descubrimiento de Home Assistant y `BASE/ciclos` se publican con **QoS 1** (esperan el PUBACK) y hasta 3 reintentos; con QoS 0 se perdían 1-2 de los ~700 mensajes de descubrimiento en cada arranque (faltaban sensores "Celdas").
+- 2026-12-04: migración de Home Assistant terminada (ver sección "Integración con Home Assistant"); apps 3.5, 3.6 y 3.7 subidas y desplegadas.
