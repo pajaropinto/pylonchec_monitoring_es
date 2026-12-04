@@ -30,6 +30,8 @@ document.addEventListener('DOMContentLoaded', () => {
             'battery_tcp_port',
             'mqtt_broker_ip',
             'mqtt_broker_port',
+            'cycles_interval_hours',
+            'soc_alarm_threshold',
             'mqtt_topic_base',
             'mqtt_discovery',
             'mqtt_discovery_prefix',
@@ -92,6 +94,14 @@ document.addEventListener('DOMContentLoaded', () => {
                                 throw new Error(`El campo "${field}" debe ser un número válido.`);
                             }
                         }
+                        if (field === 'cycles_interval_hours') {
+                            value = parseInt(value, 10);
+                            if (isNaN(value)) throw new Error('El intervalo de ciclos debe ser un número entero de horas.');
+                        }
+                        if (field === 'soc_alarm_threshold') {
+                            value = parseFloat(value);
+                            if (isNaN(value)) throw new Error('El umbral de SOC debe ser un número.');
+                        }
                         config[field] = value;
                     }
                 });
@@ -132,6 +142,33 @@ function alarmHtml(v) {
         : '<span style="color: #c62828; font-weight: bold;">⚠ ' + v + '</span>';
 }
 
+function alarmSocHtml(bat) {
+    if (bat.alarma_soc === undefined) return '-';
+    const dev = (bat.desviacion_soc === undefined) ? '' : ` (${bat.desviacion_soc > 0 ? '+' : ''}${bat.desviacion_soc})`;
+    return bat.alarma_soc === 'OK'
+        ? `<span style="color: #2e7d32;">✔ OK${dev}</span>`
+        : `<span style="color: #c62828; font-weight: bold;">⚠ ${bat.alarma_soc}${dev}</span>`;
+}
+
+function formatDuration(seconds) {
+    const m = Math.max(0, Math.round(seconds / 60));
+    const h = Math.floor(m / 60);
+    return h > 0 ? `${h} h ${m % 60} min` : `${m} min`;
+}
+
+function updateCiclosStatus(c, now) {
+    const el = document.getElementById('ciclosStatus');
+    if (!el || !c) return;
+    if (c.estado === 'leyendo' || !c.ultima_lectura) {
+        const pend = (c.pendientes && c.pendientes.length) ? ` · pendientes: ${c.pendientes.join(', ')}` : '';
+        el.innerHTML = `⏳ Leyendo y verificando los ciclos de las baterías${pend}. Hasta terminar no se muestran el resto de datos.`;
+    } else {
+        const ago = now - c.ultima_lectura;
+        const next = c.ultima_lectura + c.intervalo_horas * 3600 - now;
+        el.innerHTML = `🔄 Ciclos verificados hace ${formatDuration(ago)} (máximo: <b>${c.maximo}</b>) · próxima lectura en ${formatDuration(next)}`;
+    }
+}
+
 function setAlarmCell(id, v) {
     const el = document.getElementById(id);
     if (el) el.innerHTML = alarmHtml(v);
@@ -148,6 +185,7 @@ function updateSystemTable(data) {
     setAlarmCell('sys_alarm_v', data.alarma_voltage);
     setAlarmCell('sys_alarm_i', data.alarma_corriente);
     setAlarmCell('sys_alarm_t', data.alarma_temperatura);
+    setAlarmCell('sys_alarm_s', data.alarma_soc);
     setAlarmCell('sys_alarm_g', data.alarma_general);
 }
 
@@ -182,6 +220,7 @@ function updateBatteryTable(data) {
             <td>${alarmHtml(bat.alarma_voltage)}</td>
             <td>${alarmHtml(bat.alarma_corriente)}</td>
             <td>${alarmHtml(bat.alarma_temperatura)}</td>
+            <td>${alarmSocHtml(bat)}</td>
         `;
         tbody.appendChild(row);
     });
@@ -315,6 +354,7 @@ async function pollData() {
         const d = await response.json();
         liveNumBatteries = d.num_batteries || liveNumBatteries;
 
+        updateCiclosStatus(d.ciclos, d.now);
         if (d.system) updateSystemTable(d.system);
         if (d.batteries) updateBatteryTable(d.batteries);
         Object.assign(batteryRawData, d.raw || {});

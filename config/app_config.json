@@ -11,5 +11,7 @@
     "mqtt_topic_base": "homeassistant/pylon",
     "mqtt_discovery": true,
     "mqtt_discovery_prefix": "homeassistant",
-    "mqtt_discovery_celdas": false
+    "mqtt_discovery_celdas": false,
+    "cycles_interval_hours": 12,
+    "soc_alarm_threshold": 5
 }

@@ -55,6 +55,8 @@ struct AppConfig {
   bool mqtt_discovery = true;
   string mqtt_discovery_prefix = "homeassistant";
   bool mqtt_discovery_celdas = false;
+  double soc_alarm_threshold = 5.0;   // puntos de SOC respecto a la media
+  int cycles_interval_hours = 12;     // cada cuántas horas se leen los ciclos
   string mqtt_user = "";
   string mqtt_password = "";
 };
@@ -89,6 +91,8 @@ void load_config(bool verbose = true) {
                           {"mqtt_discovery", true},
                           {"mqtt_discovery_prefix", "homeassistant"},
                           {"mqtt_discovery_celdas", false},
+                          {"soc_alarm_threshold", 5.0},
+                          {"cycles_interval_hours", 12},
                           {"mqtt_user", ""},
                           {"mqtt_password", ""}};
       fs::create_directories("config");
@@ -121,6 +125,10 @@ void load_config(bool verbose = true) {
       g_config.mqtt_discovery_prefix = "homeassistant";
     }
     g_config.mqtt_discovery_celdas = j.value("mqtt_discovery_celdas", false);
+    g_config.soc_alarm_threshold =
+        std::clamp(j.value("soc_alarm_threshold", 5.0), 0.0, 100.0);
+    g_config.cycles_interval_hours =
+        std::clamp(j.value("cycles_interval_hours", 12), 1, 168);
     g_config.mqtt_user = j.value("mqtt_user", "");
     g_config.mqtt_password = j.value("mqtt_password", "");
 
@@ -143,6 +151,9 @@ void load_config(bool verbose = true) {
 static std::mutex g_live_mx;
 static json g_live = {{"system", nullptr},
                       {"batteries", nullptr},
+                      {"ciclos", {{"estado", "pendiente"}, {"pendientes", json::array()},
+                                  {"ultima_lectura", 0}, {"maximo", nullptr},
+                                  {"valores", json::object()}, {"intervalo_horas", 12}}},
                       {"raw", json::object()},
                       {"cell_alarms", json::object()},
                       {"updated", 0}};
@@ -204,6 +215,16 @@ static string validate_config(const json &j) {
   for (const char *k : {"mqtt_topic_base", "mqtt_discovery_prefix"}) {
     if (j.contains(k) && (!j[k].is_string() || !valid_topic(j[k].get<string>())))
       return string(k) + " no es un topic válido (sin # ni +, sin espacios, sin / al principio o al final)";
+  }
+  if (j.contains("soc_alarm_threshold")) {
+    if (!j["soc_alarm_threshold"].is_number()) return "soc_alarm_threshold debe ser un número";
+    double v = j["soc_alarm_threshold"].get<double>();
+    if (v < 0 || v > 100) return "soc_alarm_threshold debe estar entre 0 y 100";
+  }
+  if (j.contains("cycles_interval_hours")) {
+    if (!j["cycles_interval_hours"].is_number_integer()) return "cycles_interval_hours debe ser un número entero";
+    int v = j["cycles_interval_hours"].get<int>();
+    if (v < 1 || v > 168) return "cycles_interval_hours debe estar entre 1 y 168";
   }
   for (const char *k : {"mqtt_discovery", "mqtt_discovery_celdas"}) {
     if (j.contains(k) && !j[k].is_boolean()) return string(k) + " debe ser verdadero/falso";
@@ -393,7 +414,9 @@ static void fn(struct mg_connection *c, int ev, void *ev_data) {
           json defaults = {{"mqtt_topic_base", "homeassistant/pylon"},
                            {"mqtt_discovery", true},
                            {"mqtt_discovery_prefix", "homeassistant"},
-                           {"mqtt_discovery_celdas", false}};
+                           {"mqtt_discovery_celdas", false},
+                           {"soc_alarm_threshold", 5.0},
+                           {"cycles_interval_hours", 12}};
           for (auto it = defaults.begin(); it != defaults.end(); ++it)
             if (!j.contains(it.key())) j[it.key()] = it.value();
           reply_json(c, 200, j);
@@ -532,7 +555,7 @@ string send_battery_command(const string &cmd) {
 }
 
 bool is_valid_cycle_count(int cycles) {
-  if (cycles <= 0)
+  if (cycles < 0)
     return false;
   if (cycles > 100000)
     return false;
@@ -819,9 +842,50 @@ static string topic_of(const string &suffix) {
 static string bat_id_str(int id) { return (id < 10 ? "0" : "") + to_string(id); }
 
 struct BatAlarms {
-  bool v = false, i = false, t = false;
-  bool any() const { return v || i || t; }
+  bool v = false, i = false, t = false, s = false;
+  bool any() const { return v || i || t || s; }
 };
+
+// SOC de cada batería frente a la media de todas: desviación en puntos de SOC
+// y alarma si supera el umbral configurado (soc_alarm_threshold).
+struct SocInfo {
+  double avg = 0, max_abs = 0;
+  vector<double> dev;
+  vector<bool> alarm;
+  bool any = false;
+};
+static SocInfo soc_info() {
+  SocInfo r;
+  int n = (int)g_batteries.size();
+  r.dev.assign(n, 0.0);
+  r.alarm.assign(n, false);
+  vector<double> socs(n, 0.0);
+  vector<bool> has(n, false);
+  double sum = 0;
+  int cnt = 0;
+  for (int i = 0; i < n; ++i) {
+    const auto &cells = g_batteries[i].cells;
+    if (cells.empty()) continue;
+    double s = 0;
+    for (const auto &c : cells) s += c["soc"].get<double>();
+    socs[i] = s / cells.size();
+    has[i] = true;
+    sum += socs[i];
+    cnt++;
+  }
+  if (cnt == 0) return r;
+  r.avg = sum / cnt;
+  for (int i = 0; i < n; ++i) {
+    if (!has[i]) continue;
+    r.dev[i] = socs[i] - r.avg;
+    r.max_abs = std::max(r.max_abs, std::fabs(r.dev[i]));
+    if (cnt >= 2 && std::fabs(r.dev[i]) > g_config.soc_alarm_threshold) {
+      r.alarm[i] = true;
+      r.any = true;
+    }
+  }
+  return r;
+}
 // Una batería está en alarma de un tipo si alguna de sus celdas lo está
 static BatAlarms battery_alarms(const BatteryData &bat) {
   BatAlarms a;
@@ -899,6 +963,7 @@ void publish_raw_battery(int battery_index) {
 
 void publish_total_battery() {
   json total_msg;
+  SocInfo si = soc_info();
 
   for (int i = 0; i < (int)g_batteries.size(); ++i) {
     const auto &bat = g_batteries[i];
@@ -944,6 +1009,8 @@ void publish_total_battery() {
                       {"alarma_voltage", alarm_text(al.v)},
                       {"alarma_corriente", alarm_text(al.i)},
                       {"alarma_temperatura", alarm_text(al.t)},
+                      {"alarma_soc", alarm_text(si.alarm[i])},
+                      {"desviacion_soc", round(si.dev[i] * 10) / 10},
                       {"coulomb", coulomb_rounded},
                       {"cycle", bat.cycle_count}};
   }
@@ -959,12 +1026,14 @@ void publish_total_battery() {
 }
 
 void publish_total_system() {
+  SocInfo si = soc_info();
   double sys_voltage_sum = 0;
   double sys_current_sum = 0;
   double sys_temp_sum = 0;
   double sys_soc_sum = 0;
   long sys_coulomb_mah_total = 0;
   BatAlarms sys_al;
+  sys_al.s = si.any;
   int sys_cycle_max = 0;
   int valid_batteries = 0;
 
@@ -1029,7 +1098,9 @@ void publish_total_system() {
                        {"alarma_voltage", alarm_text(sys_al.v)},
                        {"alarma_corriente", alarm_text(sys_al.i)},
                        {"alarma_temperatura", alarm_text(sys_al.t)},
+                       {"alarma_soc", alarm_text(sys_al.s)},
                        {"alarma_general", alarm_text(sys_al.any())},
+                       {"desviacion_soc_max", round(si.max_abs * 10) / 10},
                        {"coulomb", sys_coulomb_rounded},
                        {"cycle", sys_cycle_max}};
 
@@ -1082,7 +1153,12 @@ struct DiscAlarm { const char *key, *name; };
 static const DiscAlarm DISC_ALARMS[] = {
     {"alarma_voltage", "Alarma de voltaje"},
     {"alarma_corriente", "Alarma de corriente"},
-    {"alarma_temperatura", "Alarma de temperatura"}};
+    {"alarma_temperatura", "Alarma de temperatura"},
+    {"alarma_soc", "Alarma de SOC"}};
+static const DiscField DISC_BAT_EXTRA[] = {
+    {"desviacion_soc", "Desviación de SOC", "%", "", true}};
+static const DiscField DISC_SYS_EXTRA[] = {
+    {"desviacion_soc_max", "Desviación máxima de SOC", "%", "", true}};
 
 static json sensor_cfg(const string &uid, const string &name,
                        const string &topic, const string &tmpl,
@@ -1119,6 +1195,21 @@ bool publish_discovery() {
                                    f.name, sys_topic,
                                    string("{{ value_json.") + f.key + " }}", f,
                                    sys_dev));
+  for (const auto &f : DISC_SYS_EXTRA)
+    ok &= discovery_put("sensor", string("sistema_") + f.key,
+                        sensor_cfg(string(NODE) + "_sistema_" + f.key, f.name,
+                                   sys_topic, string("{{ value_json.") + f.key + " }}",
+                                   f, sys_dev));
+  // Última lectura verificada de los ciclos (topic BASE/ciclos)
+  ok &= discovery_put(
+      "sensor", "sistema_ciclos_verificado",
+      json{{"name", "Última lectura de ciclos"},
+           {"unique_id", string(NODE) + "_sistema_ciclos_verificado"},
+           {"state_topic", topic_of("ciclos")},
+           {"value_template", "{{ value_json.verificado }}"},
+           {"device_class", "timestamp"},
+           {"has_entity_name", true},
+           {"device", sys_dev}});
   for (const auto &a : DISC_ALARMS)
     ok &= discovery_put("binary_sensor", string("sistema_") + a.key,
                         alarm_cfg(string(NODE) + "_sistema_" + a.key, a.name,
@@ -1140,6 +1231,12 @@ bool publish_discovery() {
     string base = "value_json.battery_" + to_string(n) + ".";
 
     for (const auto &f : DISC_FIELDS)
+      ok &= discovery_put(
+          "sensor", pre + f.key,
+          active ? sensor_cfg(string(NODE) + "_" + pre + f.key, f.name, tb,
+                              "{{ " + base + f.key + " }}", f, dev)
+                 : json(nullptr));
+    for (const auto &f : DISC_BAT_EXTRA)
       ok &= discovery_put(
           "sensor", pre + f.key,
           active ? sensor_cfg(string(NODE) + "_" + pre + f.key, f.name, tb,
@@ -1211,6 +1308,119 @@ void maybe_publish_discovery() {
   }
 }
 
+// === LECTURA VERIFICADA DE LOS CICLOS ===
+// Los ciclos de trabajo (comando "stat N") se leen al arrancar y después cada
+// cycles_interval_hours (12 h por defecto). Una lectura solo se acepta si es
+// numérica y se repite igual en dos consultas seguidas (las comunicaciones son
+// frágiles y a veces llega una respuesta cortada). Hasta que TODAS las
+// baterías tienen un valor verificado no se sigue con el resto de lecturas.
+static bool g_cycles_ever_ok = false;
+static chrono::steady_clock::time_point g_cycles_last_ok;
+static long long g_cycles_last_epoch = 0;
+static int g_cycles_max = 0;
+static json g_cycles_vals = json::object();
+
+static void update_cycles_live(const char *estado, const vector<int> &pending) {
+  json j = {{"estado", estado},
+            {"pendientes", pending},
+            {"ultima_lectura", g_cycles_last_epoch},
+            {"maximo", g_cycles_ever_ok ? json(g_cycles_max) : json(nullptr)},
+            {"valores", g_cycles_vals},
+            {"intervalo_horas", g_config.cycles_interval_hours}};
+  live_set("ciclos", j);
+}
+
+static bool publish_ciclos() {
+  time_t now = time(nullptr);
+  struct tm tmv;
+  gmtime_r(&now, &tmv);
+  char buf[32];
+  strftime(buf, sizeof(buf), "%Y-%m-%dT%H:%M:%SZ", &tmv);
+  json payload = {{"baterias", g_cycles_vals},
+                  {"maximo", g_cycles_max},
+                  {"verificado", buf}};
+  return mqtt_publish(topic_of("ciclos"), payload.dump(), true);
+}
+
+static void resize_batteries(int n) {
+  g_batteries.resize(n);
+  for (int k = 0; k < n; ++k) g_batteries[k].id = k + 1;
+}
+
+static void read_cycles_verified() {
+  int n = g_config.num_batteries;
+  vector<int> accepted(n, -1), cand(n, -1);
+  log_message("📊 Leyendo ciclos (verificados con doble lectura)...");
+  vector<int> pending(n);
+  for (int i = 0; i < n; ++i) pending[i] = i + 1;
+  update_cycles_live("leyendo", pending);
+
+  while (true) {
+    pending.clear();
+    for (int i = 1; i <= n; ++i) {
+      if (accepted[i - 1] >= 0) continue;
+      string resp = send_battery_command("stat " + to_string(i));
+      int v = parse_stat_response(resp);
+      if (v < 0) {
+        cand[i - 1] = -1;
+        pending.push_back(i);
+        log_message("⚠️ Batería " + to_string(i) +
+                    ": respuesta de ciclos no válida, se repetirá");
+      } else if (v == cand[i - 1]) {
+        accepted[i - 1] = v;
+        log_message("   Batería " + to_string(i) + ": ciclos = " +
+                    to_string(v) + " (verificado)");
+      } else {
+        cand[i - 1] = v;
+        pending.push_back(i);
+        log_message("   Batería " + to_string(i) + ": lectura " + to_string(v) +
+                    ", falta confirmarla");
+      }
+      this_thread::sleep_for(
+          chrono::milliseconds(g_config.delay_between_batteries));
+    }
+    update_cycles_live("leyendo", pending);
+    if (pending.empty()) break;
+
+    log_message("🔄 Ciclos pendientes de verificar: " + to_string(pending.size()) +
+                " batería(s); se vuelve a preguntar");
+    this_thread::sleep_for(chrono::seconds(3));
+    // Si cambia el nº de baterías durante la espera, se empieza de nuevo
+    load_config(false);
+    if (g_config.num_batteries != n) {
+      n = g_config.num_batteries;
+      accepted.assign(n, -1);
+      cand.assign(n, -1);
+      log_message("🔧 Nº de baterías cambiado a " + to_string(n) +
+                  ": se vuelven a leer los ciclos");
+    }
+  }
+
+  if ((int)g_batteries.size() != n) resize_batteries(n);
+  g_cycles_vals = json::object();
+  g_cycles_max = 0;
+  for (int i = 0; i < n; ++i) {
+    g_batteries[i].cycle_count = accepted[i];
+    g_cycles_vals[to_string(i + 1)] = accepted[i];
+    g_cycles_max = std::max(g_cycles_max, accepted[i]);
+  }
+  g_cycles_ever_ok = true;
+  g_cycles_last_ok = chrono::steady_clock::now();
+  g_cycles_last_epoch = (long long)time(nullptr);
+  update_cycles_live("ok", {});
+  log_message("✅ Todos los ciclos verificados. Máximo: " + to_string(g_cycles_max));
+  if (publish_ciclos())
+    log_message("✅ MQTT ciclos: " + topic_of("ciclos"));
+  else
+    log_message("❌ MQTT error: " + topic_of("ciclos"));
+}
+
+static bool cycles_due() {
+  return !g_cycles_ever_ok ||
+         chrono::steady_clock::now() - g_cycles_last_ok >=
+             chrono::hours(g_config.cycles_interval_hours);
+}
+
 int main() {
   log_message("🔋 Iniciando monitor de baterías Pylontech v" APP_VERSION "...");
 
@@ -1238,61 +1448,12 @@ int main() {
   while (true) {
     load_config();
     if ((int)g_batteries.size() != g_config.num_batteries) {
-      g_batteries.resize(g_config.num_batteries);
-      for (int i = 0; i < g_config.num_batteries; ++i) {
-        g_batteries[i].id = i + 1;
-        g_batteries[i].cycle_count = 0;
-      }
+      resize_batteries(g_config.num_batteries);
+      g_cycles_ever_ok = false; // hay que leer los ciclos de las nuevas
     }
 
     maybe_publish_discovery();
-    log_message("📊 Leyendo datos STAT (con validación robusta)...");
-    bool all_valid = false;
-    int stat_retries = 0;
-    const int MAX_STAT_RETRIES = 5;
-
-    while (!all_valid && stat_retries < MAX_STAT_RETRIES) {
-      all_valid = true;
-      vector<int> temp_cycles(g_config.num_batteries, 0);
-
-      for (int i = 1; i <= g_config.num_batteries; ++i) {
-        string cmd_stat = "stat " + to_string(i);
-        log_message("📡 Enviando: " + cmd_stat);
-        string resp_stat = send_battery_command(cmd_stat);
-
-        int cycles = parse_stat_response(resp_stat);
-        if (cycles == -1) {
-          log_message("⚠️ Batería " + to_string(i) +
-                      ": ciclo inválido. Reintentando...");
-          all_valid = false;
-          break;
-        }
-
-        temp_cycles[i - 1] = cycles;
-        log_message("   Batería " + to_string(i) +
-                    ": ciclos = " + to_string(cycles));
-
-        this_thread::sleep_for(
-            chrono::milliseconds(g_config.delay_between_batteries));
-      }
-
-      if (all_valid) {
-        for (int i = 0; i < g_config.num_batteries; ++i) {
-          g_batteries[i].cycle_count = temp_cycles[i];
-        }
-        log_message("✅ Todos los ciclos son válidos.");
-      } else {
-        stat_retries++;
-        log_message("🔄 Reintento " + to_string(stat_retries) + "/" +
-                    to_string(MAX_STAT_RETRIES) + " de STAT...");
-        this_thread::sleep_for(chrono::seconds(2));
-      }
-    }
-
-    if (!all_valid) {
-      log_message(
-          "❌ Máximo de reintentos alcanzado. Usando últimos valores válidos.");
-    }
+    if (cycles_due()) read_cycles_verified();
 
     int total_ms = g_config.delay_between_cycle_battery * 60 * 1000;
     int time_per_cycle =
@@ -1310,10 +1471,9 @@ int main() {
       if (g_config.num_batteries != before) {
         log_message("🔧 Nº de baterías cambiado a " +
                     to_string(g_config.num_batteries));
-        g_batteries.resize(g_config.num_batteries);
-        for (int k = 0; k < g_config.num_batteries; ++k)
-          g_batteries[k].id = k + 1;
-        break; // vuelve a leer ciclos (STAT) con el nuevo número
+        resize_batteries(g_config.num_batteries);
+        g_cycles_ever_ok = false;
+        break; // vuelve a leer los ciclos con el nuevo número
       }
       for (int i = 1; i <= g_config.num_batteries; ++i) {
         string cmd_bat = "bat " + to_string(i);
