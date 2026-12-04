@@ -1,6 +1,6 @@
 # Monitor Pylontech (ES) — versión 3.1
 
-Monitorización de **baterías de litio de baja tensión Pylontech** (US2000/US3000/US5000 y similares) a través de su **puerto de consola**, con publicación en **MQTT**, **autodescubrimiento de Home Assistant** y una **web propia con control de usuarios**. Todo en un único contenedor Docker pequeño (Alpine + C++).
+Monitorización de **baterías de litio de baja tensión Pylontech** (US2000/US3000/US5000 y similares) a través de su **puerto de consola**, con publicación en **MQTT**, **autodescubrimiento de Home Assistant** y una **web propia con control de usuarios**. Todo en un único contenedor Docker pequeño (Alpine + C++, ~35 MB), para **x86-64 y ARM64** (Raspberry Pi), sin dependencias externas salvo el broker MQTT y el conversor de las baterías.
 
 ## Qué hace
 
@@ -34,6 +34,8 @@ docker run -d \
 ```
 
 O con Docker Compose, usando [dockercompose/docker-compose.yml](dockercompose/docker-compose.yml) (stack del servidor, red `homeassistant`, IP fija). Los comandos de compilación, publicación y actualización están en [INSTRUCIONES.txt](INSTRUCIONES.txt).
+
+La imagen incluye `sudo`, `nano`, `bash`, `curl`, `jq`, `htop`, `ping`, `dig`, `nc` y `mosquitto_sub`, y el comando `apt` (traduce a `apk`) para instalar otros paquetes: `docker exec -it pylontech-monitor bash`, y dentro `apt update && apt install PAQUETE`.
 
 La primera vez se crea `config/app_config.json` con valores por defecto; edítalo (o usa la pestaña **Configuración** de la web) con la IP y puerto del conversor y los datos del broker.
 
@@ -102,7 +104,7 @@ Se vuelve a publicar al arrancar y al cambiar el prefijo, el topic base, el núm
 
 ## Estructura del proyecto
 
-Ver [extructura.txt](extructura.txt). Resumen: `src/` (C++), `www/` (web), `config/` (configuración y usuarios), `dockercompose/` (despliegue), `notas/` (análisis y capturas de consola).
+Ver [extructura.txt](extructura.txt). Resumen: `src/` (C++ y librerías incluidas), `www/` (web), `config/` (configuración y usuarios), `docker/` (script de construcción y subida), `dockercompose/` (despliegue), `notas/` (análisis y capturas de consola).
 
 ## Licencia
 

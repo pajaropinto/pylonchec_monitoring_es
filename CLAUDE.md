@@ -57,6 +57,13 @@ Cuando un dato técnico (límites, tensiones, comandos, compatibilidades, firmwa
 - **Versión actual: 3.1** (arrancamos en 3.1 el 2026-12-04). Se define solo en `src/version.hpp` (`APP_VERSION`); se muestra en la web (junto al título), en el log de arranque y en las etiquetas de la imagen (`INSTRUCIONES.txt` la lee de ahí).
 - **Regla de trabajo**: al terminar cada conjunto de modificaciones, subir el número (3.1 → 3.2 …) en `src/version.hpp`, anotarlo en el registro de cambios de este fichero y en el título del README. Si el cambio es grande (nueva función importante) subir el primer número; preguntar a Fernan si hay duda.
 
+## Imagen Docker
+
+- Alpine 3.22, multi-etapa, binario C++ **estático**; **x86-64 y ARM64** (RPI). Todo el código y las librerías (json.hpp 3.11.3, mongoose 7.24, mqtt.min.js 4.3.2) están en el proyecto: la compilación no descarga nada salvo paquetes de Alpine (ver `src/LIBRERIAS.txt`).
+- Incluye `sudo`, `nano`, `bash`, `curl`, `jq`, `htop`, `ping`, `dig`, `nc`, `mosquitto_sub` y el comando `apt` (`docker/apt`, traduce a `apk`). Volumen `/app/config`; `HEALTHCHECK` sobre `/login.html`; ~35 MB.
+- **Construir, probar y subir**: `sh docker/build_and_push.sh` (versión leída de `src/version.hpp`; etiquetas `pajaropinto/pylontech_monitor_es:<versión>` y `:latest`). `--no-push` solo construye y prueba. La subida usa QEMU (`tonistiigi/binfmt`, queda registrado hasta reiniciar) y buildx `pylontech-multiarch`. Docker ya tiene sesión de Docker Hub de `pajaropinto` en este equipo.
+- **Publicada el 2026-12-04: 3.1 y latest** (digest `sha256:ad40dae9…`, plataformas linux/amd64 y linux/arm64). Probada: contenedor healthy, herramientas, config/usuarios creados en el volumen, acceso admin/admin; la ARM64 arranca bajo emulación.
+
 ## Usuarios y acceso (desde 2026-12-04)
 
 - Usuarios en `config/users.json` (contraseñas con PBKDF2-SHA256 y sal; permisos 600). Primer arranque o fichero ausente: se crea `admin`/`admin`, que se puede eliminar siempre que quede otro administrador.
@@ -88,6 +95,7 @@ Para que el trabajo continúe entre sesiones:
 
 ## Pendientes
 
+- Desplegar la 3.1 en server01 (Fernan lo hará cuando decida; antes ver el aviso de HA sobre `alarma_*`).
 - Reconstruir la imagen y desplegar en server01 (los cambios del 2026-12-04 están solo en el código; copia previa en `../pylontech_v2.2_es_backup_20261204_antes-puntos-debiles/`). Antes: confirmar que en `/main/storage/docker/pylontech_monitor/config/app_config.json` están el usuario y la contraseña MQTT reales (el código ya no los trae por defecto) y que el compose de server01 monta `/app/config` y `/app/logs`.
 - Guardar en `notas/consola/` ejemplos reales de las respuestas de `stat N` y `bat N`.
 
@@ -101,3 +109,4 @@ Para que el trabajo continúe entre sesiones:
 - 2026-12-04: pestaña Cuenta eliminada (cambio de contraseña dentro de Usuarios); alarmas por niveles (sistema, batería, celda); topic base configurable; autodescubrimiento de Home Assistant. Probado con broker y batería simulados y en navegador; sin desplegar. Copia previa: `../pylontech_v2.2_es_backup_20261204_antes-alarmas-discovery/`.
 - 2026-12-04: reescritos `README.md`, `titulo.txt`, `INSTRUCIONES.txt` y `extructura.txt` con los datos de este proyecto (imagen `pajaropinto/pylontech_monitor_es`, etiqueta de versión 2.2 provisional); servicio del compose renombrado a `pylontech-monitor`; `config/app_config.json` con los parámetros nuevos.
 - 2026-12-04: fijada la versión de partida **3.1** (`src/version.hpp`).
+- 2026-12-04: imagen Docker autosuficiente (librerías incluidas), con sudo/nano/apt, multi-arquitectura; publicada 3.1 y latest en Docker Hub. Script `docker/build_and_push.sh`.

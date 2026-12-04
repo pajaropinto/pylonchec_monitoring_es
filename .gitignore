@@ -4,11 +4,6 @@ logs/
 config/users.json
 config/users.json.tmp
 
-# Se descargan al compilar (ver Dockerfile / INSTRUCIONES.txt)
-src/json.hpp
-src/mongoose.c
-src/mongoose.h
-
 # Binarios y temporales
 pylontech_monitor
 *.o

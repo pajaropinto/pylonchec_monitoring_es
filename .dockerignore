@@ -1,3 +1,9 @@
 .git
-config/users.json
+.gitignore
 logs
+notas
+dockercompose
+config
+CLAUDE.md
+*.md
+*.txt

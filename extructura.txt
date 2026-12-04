@@ -4,13 +4,18 @@ pylontech_v2.2_es/
 ├── INSTRUCIONES.txt        ← comandos de compilación, despliegue y publicación
 ├── titulo.txt              ← título/descripción corta (Docker Hub)
 ├── LICENSE.txt
-├── Dockerfile              ← imagen multi-etapa (Alpine, C++ estático)
+├── Dockerfile              ← imagen multi-etapa (Alpine 3.22, C++ estático, x86-64 y ARM64)
+├── docker/
+│   ├── build_and_push.sh   ← construye, prueba y sube la imagen multi-arquitectura
+│   └── apt                 ← "apt" para Alpine (traduce a apk)
 ├── .dockerignore
 ├── src/
 │   ├── main.cpp            ← lectura de baterías, alarmas, MQTT, autodescubrimiento y servidor web
 │   ├── version.hpp         ← número de versión (único sitio donde se cambia)
 │   ├── auth.hpp            ← usuarios, contraseñas (PBKDF2) y sesiones
-│   └── json.hpp            ← nlohmann/json (en la imagen se descarga al compilar)
+│   ├── json.hpp            ← nlohmann/json 3.11.3 (incluido)
+│   ├── mongoose.c / .h     ← servidor web Mongoose 7.24 (incluido)
+│   └── LIBRERIAS.txt       ← versiones y licencias de las librerías incluidas
 ├── www/
 │   ├── index.html          ← web: Totales, Baterías, Configuración y Usuarios
 │   ├── script.js           ← lógica de Totales/Baterías/Configuración (MQTT por WebSocket)
