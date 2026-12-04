@@ -54,7 +54,7 @@ Cuando un dato técnico (límites, tensiones, comandos, compatibilidades, firmwa
 
 ## Versión
 
-- **Versión actual: 4.1** (arrancamos en 3.1 el 2026-12-04; la 4.0 la fijó Fernan). **4.1 solo en el código**; en server01 está la 4.0 (desplegada el 2026-12-04 por SSH con `docker compose up -d --pull always`). Se define solo en `src/version.hpp` (`APP_VERSION`); se muestra en la web (junto al título), en el log de arranque y en las etiquetas de la imagen (`INSTRUCIONES.txt` la lee de ahí).
+- **Versión actual: 4.1** (arrancamos en 3.1 el 2026-12-04; la 4.0 la fijó Fernan). **Publicada en Docker Hub (4.1 y latest) y desplegada en server01 el 2026-12-04** (por SSH con `docker compose up -d --pull always`). Se define solo en `src/version.hpp` (`APP_VERSION`); se muestra en la web (junto al título), en el log de arranque y en las etiquetas de la imagen (`INSTRUCIONES.txt` la lee de ahí).
 - **Regla de trabajo**: al terminar cada conjunto de modificaciones, subir el número (3.1 → 3.2 …) en `src/version.hpp`, anotarlo en el registro de cambios de este fichero y en el título del README. Si el cambio es grande (nueva función importante) subir el primer número; preguntar a Fernan si hay duda.
 
 ## Imagen Docker
@@ -176,3 +176,4 @@ Para que el trabajo continúe entre sesiones:
 - 2026-12-04: **versión 4.0** (solo en el código, número fijado por Fernan): pantalla de acceso arreglada (las casillas se salían del recuadro) y letra más grande en toda la web (tablas 15 px, celdas 14 px, formularios 16 px); contenedor hasta 1760 px para que las tablas quepan. Probada en local con simuladores a 1520 px y 420 px. Copia previa: `../pylontech_v2.2_es_backup_20261204_antes-4.0/`.
 - 2026-12-04: 4.0 subida (digest `sha256:05be2f29…`) y desplegada; en real arranca como v4.0, healthy, ciclos 15/15, MQTT sin errores, 0 avisos. Eventos de protección en `stat`: batería 14 = 7883, 11 = 1736, 15 = 1744, 13 = 684, 12 = 381; las 1–10 entre 22 y 86.
 - 2026-12-04: **versión 4.1** (solo en el código): tablas de la web más compactas, a petición de Fernan: sin ✔/⚠ delante de OK/ALARMA, estado "Carga"/"Descarga" (solo en la web; MQTT sigue con Cargando/Descargando), cabeceras "Alarma deseq." (ambas tablas) y "Alarma com." (tabla de baterías), Δ celdas y alarma de SOC en una sola línea. Copia previa: `../pylontech_v2.2_es_backup_20261204_antes-4.1/`.
+- 2026-12-04: 4.1 subida (digest `sha256:1b7989b9…`) y desplegada; en real v4.1, healthy, ciclos 15/15, MQTT sin errores, 0 avisos.
